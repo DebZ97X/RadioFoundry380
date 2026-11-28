@@ -5323,6 +5323,11 @@ msgid "Other TG: not played"
 msgstr "Altro TG: non riprodotto"
 
 #: core/ui/ui_screens.c
+msgctxt "VOL_VALUE_MUTED"
+msgid "Muted"
+msgstr "Muto"
+
+#: core/ui/ui_screens.c
 msgctxt "CALL_HINT_MON_DMON"
 msgid "MON: digital monitor"
 msgstr "MON: monitor digitale"
@@ -5511,11 +5516,6 @@ msgstr "OK conferma  Indietro nascondi"
 msgctxt "VOL_LABEL_SHORT"
 msgid "Vol"
 msgstr "Vol"
-
-#: core/ui/ui_screens.c
-msgctxt "VOL_VALUE_MUTED"
-msgid "Muted"
-msgstr "Muto"
 
 #: core/ui/ui_screens.c
 msgctxt "VOL_HINT"

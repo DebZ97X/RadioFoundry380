@@ -5325,6 +5325,11 @@ msgid "Other TG: not played"
 msgstr "其他通话组：不播放"
 
 #: core/ui/ui_screens.c
+msgctxt "VOL_VALUE_MUTED"
+msgid "Muted"
+msgstr "已静音"
+
+#: core/ui/ui_screens.c
 msgctxt "CALL_HINT_MON_DMON"
 msgid "MON: digital monitor"
 msgstr "MON：数字监听"
@@ -5513,11 +5518,6 @@ msgstr "OK 确认  返回 隐藏"
 msgctxt "VOL_LABEL_SHORT"
 msgid "Vol"
 msgstr "音量"
-
-#: core/ui/ui_screens.c
-msgctxt "VOL_VALUE_MUTED"
-msgid "Muted"
-msgstr "已静音"
 
 #: core/ui/ui_screens.c
 msgctxt "VOL_HINT"
