@@ -256,6 +256,11 @@ bool ui_svc_scan(bool on)
 	return true;
 }
 
+void ui_svc_scan_stay(void)
+{
+	radio_req_scan(RSCAN_STAY);
+}
+
 bool ui_svc_scan_skip(void)
 {
 	radio_req_scan(RSCAN_NUISANCE);
@@ -444,6 +449,10 @@ void ui_svc_apply(uint8_t id, int32_t value)
 		break;
 	case UI_SET_TALK_PERMIT:
 		rs.talk_permit = value != 0;
+		break;
+	case UI_SET_SCAN_STOP:
+		rs.scan_stop_mode = value >= RADIO_SCAN_STOP_STAY && value <= RADIO_SCAN_STOP_LAST_HIT ?
+			(uint8_t)value : RADIO_SCAN_STOP_STAY;
 		break;
 	case UI_SET_SCAN_TONE:
 		rs.scan_beep = value != 0;

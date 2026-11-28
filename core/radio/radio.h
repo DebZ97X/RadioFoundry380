@@ -42,6 +42,8 @@ typedef struct {
 #include "radio/radio_p25.h"
 #include "radio/radio_nxdn.h"
 
+enum { RADIO_SCAN_STOP_STAY, RADIO_SCAN_STOP_KNOB, RADIO_SCAN_STOP_LAST_HIT };
+
 typedef enum {
 	RS_IDLE,	// receiving, squelch closed
 	RS_RX,		// receiving, squelch open (carrier and tone)
@@ -91,6 +93,7 @@ typedef struct {
 	uint16_t scan_delay_ms;	// after the signal ends, move on after this long
 	uint16_t scan_dwell_ms;	// listen time per channel with nothing heard
 	bool scan_priority;	// zone scan: revisit the start channel between the others
+	uint8_t scan_stop_mode;	// RADIO_SCAN_STOP_*
 	bool scan_beep;		// a short beep when the scan stops on a signal
 	uint16_t dual_delay_ms;	// dual watch on one receiver: after a signal ends, stay on its channel this long (the
 				// reply), looking at the other one in between
@@ -722,7 +725,7 @@ void radio_req_dmr_privacy(uint8_t type, uint16_t key);
 // and zone position pos. Stop stays where the scan is, cancel goes back to where it started. Nuisance leaves the
 // current stop out until the scan ends and moves on. Any channel, zone or VFO change, PTT, or hotspot mode stops it
 // (dual watch: PTT doesn't, and a change starts from the selected channel; radio_req_dual)
-typedef enum { RSCAN_STOP, RSCAN_ZONE, RSCAN_VFO, RSCAN_DUAL, RSCAN_CANCEL, RSCAN_NUISANCE, RSCAN_TOGGLE } radio_scan_cmd_t;
+typedef enum { RSCAN_STOP, RSCAN_ZONE, RSCAN_VFO, RSCAN_DUAL, RSCAN_CANCEL, RSCAN_NUISANCE, RSCAN_TOGGLE, RSCAN_STAY } radio_scan_cmd_t;
 void radio_req_scan(uint8_t cmd);		// radio_scan_cmd_t; TOGGLE: stop if scanning, else zone (or VFO in the VFO)
 void radio_req_scan_vfo(uint32_t lo_hz, uint32_t hi_hz);
 void radio_req_scan_dual(uint16_t pos);		// the current channel (selected) and zone position pos
