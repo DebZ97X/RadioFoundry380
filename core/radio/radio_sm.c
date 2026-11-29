@@ -1420,7 +1420,7 @@ static void leave_vfo(radio_sm_t *sm, uint32_t now_ms)
 {
 	uint16_t pos;
 	channel_t ch;
-	if (sm->have_channels && board.input != NULL && board.input->position != NULL &&
+	if (sm->have_channels && board_channel_switch() &&
 	    sm->view.zone_pos >= sm->zone.count) {
 		// A physical slot can be empty and still be the saved memory position.
 		sm->view.vfo = false;
@@ -5466,6 +5466,7 @@ static void scan_stop_asked(radio_sm_t *sm, bool cancel, bool use_preference, ui
 		sm->dual_keep[0].valid = sm->dual_keep[1].valid = false;
 #endif
 	}
+#if RFOUNDRY_CHANNEL_SWITCH
 	const hal_input_t *input = board.input;
 	bool use = !cancel && use_preference && scan_on(&sm->scan) && sm->scan.kind == SCAN_ZONE &&
 		   input != NULL && input->position != NULL;
@@ -5480,6 +5481,9 @@ static void scan_stop_asked(radio_sm_t *sm, bool cancel, bool use_preference, ui
 		if (pos >= 0 && (uint16_t)pos != sm->view.zone_pos)
 			select_switch_position(sm, (uint16_t)pos, now_ms);
 	}
+#else
+	scan_stop(sm, cancel, now_ms);
+#endif
 }
 
 static void scan_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
