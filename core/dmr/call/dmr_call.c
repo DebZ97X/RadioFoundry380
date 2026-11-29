@@ -117,6 +117,7 @@ static struct {
 	dmr_emb_rx_t le_emb;
 	uint32_t le_emb_slot;
 	int8_t le_emb_ts;
+	uint8_t le_emb_cc;
 	bool le_active;
 	bool le_pair;		// two consecutive voice bursts seen
 	uint8_t le_last_index;
@@ -972,22 +973,25 @@ static void rx_voice(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 // played from the fourth superframe heard instead of the third)
 static bool rx_late_emb(const dmr_burst_t *b, uint32_t slot, uint8_t lc[DMR_LC_BYTES])
 {
-	if (!b->emb_valid || !ts_known(b) || b->ts != s.cfg.ts || slot == 0) {
+	if (!b->emb_valid || !ts_known(b) || (!s.cfg.listen.both_ts && b->ts != s.cfg.ts) || slot == 0) {
 		dmr_emb_rx_reset(&s.le_emb);
 		s.le_emb_slot = 0;
 		return false;
 	}
-	if (s.le_emb_ts != b->ts || s.le_emb_slot == 0 || slot - s.le_emb_slot != 2u)
-		dmr_emb_rx_reset(&s.le_emb);
-	s.le_emb_ts = b->ts;
-	s.le_emb_slot = slot;
 	uint8_t cc, lcss;
 	bool pi;
 	uint16_t emb = (uint16_t)((uint16_t)b->emb[0] << 8) | b->emb[5];
-	if (dmrFecEmbDecode(emb, &cc, &pi, &lcss) < 0 || cc != s.cfg.cc || lcss == 0) {
+	if (dmrFecEmbDecode(emb, &cc, &pi, &lcss) < 0 || (!s.cfg.listen.any_cc && cc != s.cfg.cc) ||
+	    lcss == 0 || (s.cfg.listen.any_cc && cc != b->cc)) {
 		dmr_emb_rx_reset(&s.le_emb);
+		s.le_emb_slot = 0;
 		return false;
 	}
+	if (s.le_emb_ts != b->ts || s.le_emb_cc != cc || s.le_emb_slot == 0 || slot - s.le_emb_slot != 2u)
+		dmr_emb_rx_reset(&s.le_emb);
+	s.le_emb_ts = b->ts;
+	s.le_emb_cc = cc;
+	s.le_emb_slot = slot;
 	return dmr_emb_rx_push(&s.le_emb, b->emb + 1, lcss, lc) && dmr_lc_is_voice(lc);
 }
 
@@ -998,7 +1002,8 @@ static void rx_late_entry(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 	TR_WHAT('n');
 	bool held = false;
 
-	if (!s.le_active || elapsed(now, s.le_last_ms, true, fade_ms())) {
+	if (!s.le_active || elapsed(now, s.le_last_ms, true, fade_ms()) ||
+	    (s.cfg.listen.both_ts && b->emb_valid && s.le_ts == 0 && ts_known(b))) {
 		le_reset();
 		s.le_active = true;
 		s.le_ts = b->ts;
@@ -2022,6 +2027,16 @@ static void rc_heard(uint32_t arg, uint32_t now)
 	s.rc_cease_ms = now | 1u;
 }
 
+static bool active_call_matches_filters(uint32_t now)
+{
+	if ((!s.cfg.listen.any_cc && (!s.rx_cc_known || s.view.rx_cc != s.cfg.cc)) ||
+	    (s.cfg.rmo && !s.cfg.listen.both_ts && s.call_ts != (int8_t)s.cfg.ts))
+		return false;
+	dmr_lc_t lc;
+	dmr_lc_unpack(s.call_lc, &lc);
+	return rx_accept(&lc, now);
+}
+
 static void handle_event(const evq_item_t *it, uint32_t now)
 {
 	switch (it->kind) {
@@ -2087,6 +2102,16 @@ static void handle_event(const evq_item_t *it, uint32_t now)
 			s.deadline = now;
 		}
 		break;
+	case DMR_EV_RX_FILTER_RESTART:
+		if (s.rx == RXC_PLAY && !s.view.caller.encrypted && !transmitting() &&
+		    active_call_matches_filters(now)) {
+			// Keep the identified clear call; the next voice burst establishes its cadence.
+			s.have_index = false;
+			s.last_voice_slot = 0;
+			le_reset();
+			break;
+		}
+		// fall through
 	case DMR_EV_SYNC_LOST:
 		if (!transmitting()) {
 			bool cut = s.rx != RXC_NONE;
@@ -2190,8 +2215,9 @@ void dmr_call_configure(const dmr_call_config_t *cfg)
 			 cfg->rx_sync != s.cfg.rx_sync || cfg->sfr_rx != s.cfg.sfr_rx || cfg->cc2 != s.cfg.cc2 ||
 			 cfg->both_slots != s.cfg.both_slots;
 	// Digital monitor on or off widens or narrows what the modem passes, on the same channel: the call being heard
-	// and the reply window stay (a call heard as not ours plays at once, rx_recheck)
+	// can stay if it still matches; closing monitor clears the temporary reply target
 	bool filter_change = cfg->listen.any_cc != s.cfg.listen.any_cc || cfg->listen.both_ts != s.cfg.listen.both_ts;
+	bool monitor_off = s.cfg.listen.hear_all && !cfg->listen.hear_all && filter_change;
 	bool target_change = !same_target(cfg->talk_target, s.cfg.talk_target);
 
 	if (rf_change && s.configured) {
@@ -2223,9 +2249,20 @@ void dmr_call_configure(const dmr_call_config_t *cfg)
 	s.view.ts = s.cfg.ts;
 	s.view.rmo = s.cfg.rmo;
 	s.dirty = true;
+	if (monitor_off) {
+		s.reply_set = false;
+		if (s.rx == RXC_PLAY && !active_call_matches_filters(s.now)) {
+			dual_flush();
+			if (s.sink && s.sink->end)
+				s.sink->end(s.sink->ctx);
+			s.rx = RXC_OTHER;
+			s.have_index = false;
+		}
+	}
 	if (s.running && (rf_change || filter_change))
 		modem_apply();
-	if (!rf_change && s.rx == RXC_OTHER)
+	if (!rf_change && s.rx == RXC_OTHER &&
+	    (!monitor_off || active_call_matches_filters(s.now)))
 		rx_recheck(s.now);
 }
 

@@ -1670,7 +1670,7 @@ static void test_cc_filter_reopens_lc_acquisition(void)
 	CHECK(eng.heard_any && eng.pa_new && !eng.restart_pending);
 
 	hrc6000_dmr_set_cc_filter(&eng, -1);
-	CHECK(eng.restart_pending && eng.restart_why == HRC6000_RS_CMD);
+	CHECK(eng.restart_pending && eng.restart_why == HRC6000_RS_FILTER_CHANGE);
 	CHECK(!eng.heard_any && !eng.scap_valid && !eng.pa_any && !eng.pa_new && eng.resume_reads == 0);
 }
 
