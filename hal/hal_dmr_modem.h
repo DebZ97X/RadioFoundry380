@@ -82,6 +82,7 @@ typedef enum {
 	// A reverse channel heard between our bursts (ETSI TS 102 361-1 5.1.5): arg = the 11 RC info bits, CRC unchecked
 	// (dmrFecRcInfoDecode); flags DMR_RC_EMBEDDED when it was in place of a voice burst F's LC fragment. Optional
 	DMR_EV_RC,
+	DMR_EV_RX_FILTER_RESTART,	// receiver restarted after opening or restoring the color-code filter
 } dmr_event_kind_t;
 
 // DMR_EV_SLOT_TICK flags: the AT bit of the last CACH that named this slot (ETSI TS 102 361-1 9.3.5, the inbound

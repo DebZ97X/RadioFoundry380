@@ -1422,7 +1422,9 @@ static void take(hrc6000_dmr_t *e, const hrc6000_rx_status_t *s, const dmr_burst
 		bool two = (ts == 1 || ts == 2) && slot_lc_live(e, 2 - ts);
 		bool looking = !e->lc_given || (two && !slot_lc_open(e, ts - 1));
 		bool counted = e->voice_since_start > STALE_LC_VOICE;
-		if (e->lc_slot_handoff && e->cfg.repeater && ts != 0 && ts == e->lock_ts)
+		bool selected_handoff = e->lc_slot_handoff && ts == e->lock_ts;
+		bool monitor = e->lock_ts == 0 && cc_any(e) && e->dev->chip->rx_voice_read != NULL;
+		if (e->cfg.repeater && (ts == 1 || ts == 2) && (selected_handoff || monitor))
 			b->emb_valid = hrc_read_burst(e->dev, HRC_PAGE_DATA, 0x30, b->emb, sizeof(b->emb));
 		if (s->voice_index == 5) {	// the embedded LC of B-E is assembled by F
 			bool changed = lc_read(e, b->lc);
@@ -2027,8 +2029,9 @@ void hrc6000_dmr_isr_timeslot(hrc6000_dmr_t *e)
 			e->cc_matches = 0;
 		}
 		if (e->restart_pending) {
+			uint8_t kind = e->restart_why == HRC6000_RS_FILTER_CHANGE ? DMR_EV_RX_FILTER_RESTART : DMR_EV_SYNC_LOST;
 			do_restart(e, e->restart_why);
-			push(e, DMR_EV_SYNC_LOST, 0, e->tick);
+			push(e, kind, 0, e->tick);
 		} else if (e->tx_hold && !e->rx_any && quiet > 0 && !e->hold_due) {
 			e->hold_due = true;	// the answer slot is over: the restart once its report is no longer due (poll)
 		} else if (e->rx_any && quiet > RX_LOST_TICKS) {
@@ -2294,8 +2297,9 @@ static void hunt_switch(hrc6000_dmr_t *e, uint32_t t, bool bs)
 	if (e->restart_pending) {
 		// A restart asked for while no timeslot interrupt came to make it (the color code filter set after start,
 		// on a quiet channel): this one makes it, else it stays pending and the hunt with it
+		uint8_t kind = e->restart_why == HRC6000_RS_FILTER_CHANGE ? DMR_EV_RX_FILTER_RESTART : DMR_EV_SYNC_LOST;
 		do_restart(e, e->restart_why);
-		push(e, DMR_EV_SYNC_LOST, 0, e->tick);
+		push(e, kind, 0, e->tick);
 	} else {
 		do_restart(e, HRC6000_RS_COUNT);	// not counted by reason: the hunt's own counter
 	}
@@ -2566,6 +2570,7 @@ void hrc6000_dmr_set_cc_filter(hrc6000_dmr_t *e, int8_t cc)
 		unlock(e);
 		return;
 	}
+	bool monitor_filter_change = cc < 0 || e->cc_filter < 0;
 	e->cc_filter = cc;
 	e->cc_held = false;
 	e->cc_matches = 0;
@@ -2578,7 +2583,8 @@ void hrc6000_dmr_set_cc_filter(hrc6000_dmr_t *e, int8_t cc)
 	if (e->running) {
 		tick_rx_reacquire_lc(e);
 		e->restart_pending = true;	// 5.1 after a color code change; during TX, once it ends (tx_finish)
-		e->restart_why = HRC6000_RS_CMD;
+		e->restart_why = monitor_filter_change && e->dev->chip->rx_voice_read != NULL ?
+			HRC6000_RS_FILTER_CHANGE : HRC6000_RS_CMD;
 	}
 	unlock(e);
 }

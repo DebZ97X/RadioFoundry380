@@ -2239,8 +2239,20 @@ static void test_raw_late_entry(void)
 	c.ts = 2;
 	c.talk_target.id = 91;
 
-	for (int gap = 0; gap <= 1; gap++) {
+	for (int mode = 0; mode < 4; mode++) {
+		bool monitor = mode >= 2;
+		bool gap = mode % 2 != 0;
+		c.ts = monitor ? 1 : 2;
+		c.listen.hear_all = c.listen.any_cc = c.listen.both_ts = monitor;
 		setup(&c);
+		if (monitor) {
+			dmr_burst_t unknown = {
+				.kind = DMR_BURST_VOICE, .ts = 0, .cc = 1, .sync = DMR_SYNC_BS,
+				.len = 27, .crc_ok = true, .in_step = true,
+			};
+			sim_rx_at(&unknown, 98);
+			run_ms(60);
+		}
 		for (unsigned i = 0; i < 4; i++) {
 			dmr_burst_t b = {
 				.kind = DMR_BURST_VOICE, .voice_index = (uint8_t)(i + 1),
@@ -2546,13 +2558,47 @@ static void test_monitor_both_slots(void)
 	run_ms(30);
 	CHECK(V()->phase == DMR_CALL_PHASE_RX_VOICE && sink_log.begins == 1 && sink_log.ends == 0);
 	CHECK(sim.locked_ts == 0 && sim.cc_filter == -1);
-	// ... and monitor off after it keeps its reply window
+	// Monitor off clears the reply target made by the monitored call.
 	rx_header(tg, 1, 1, DMR_SYNC_BS, true);
 	run_ms(30);
 	CHECK(V()->reply_active && V()->tx_target.id == 4444);
 	c.listen.hear_all = c.listen.both_ts = c.listen.any_cc = false;
 	dmr_call_configure(&c);
-	CHECK(V()->reply_active && V()->tx_target.id == 4444 && sim.locked_ts == 1);
+	run_ms(30);
+	CHECK(!V()->reply_active && V()->tx_target.id == TG_TALK && sim.locked_ts == 1);
+
+	// Turning monitor off mid-call mutes an excluded group before teardown can renew the reply.
+	c.listen.hear_all = c.listen.both_ts = c.listen.any_cc = true;
+	setup(&c);
+	rx_header(tg, 1, 1, DMR_SYNC_BS, false);
+	run_ms(30);
+	CHECK(V()->phase == DMR_CALL_PHASE_RX_VOICE);
+	c.listen.hear_all = c.listen.both_ts = c.listen.any_cc = false;
+	dmr_call_configure(&c);
+	run_ms(30);
+	CHECK(V()->phase == DMR_CALL_PHASE_RX_BUSY && sink_log.ends == 1);
+	rx_header(tg, 1, 1, DMR_SYNC_BS, true);
+	run_ms(30);
+	CHECK(!V()->reply_active);
+	rx_header(tg, 1, 1, DMR_SYNC_BS, false);
+	run_ms(30);
+	CHECK(V()->phase == DMR_CALL_PHASE_RX_BUSY && sink_log.begins == 1);
+
+	// Restoring the filters preserves a matching clear call across the modem restart.
+	mk_lc(tg, 0, TG_TALK, 3101003);
+	c.listen.hear_all = c.listen.both_ts = c.listen.any_cc = true;
+	setup(&c);
+	rx_header(tg, 1, 1, DMR_SYNC_BS, false);
+	run_ms(30);
+	CHECK(V()->phase == DMR_CALL_PHASE_RX_VOICE);
+	c.listen.hear_all = c.listen.both_ts = c.listen.any_cc = false;
+	dmr_call_configure(&c);
+	sim.cb(&(dmr_event_t){ .kind = DMR_EV_RX_FILTER_RESTART }, sim.ctx);
+	run_ms(30);
+	CHECK(V()->phase == DMR_CALL_PHASE_RX_VOICE && sink_log.ends == 0);
+	sim.cb(&(dmr_event_t){ .kind = DMR_EV_SYNC_LOST }, sim.ctx);
+	run_ms(30);
+	CHECK(V()->phase != DMR_CALL_PHASE_RX_VOICE && sink_log.ends == 1);
 
 	// Late entry with both slots busy: a burst held with its LC on one slot never pairs with the other slot's next
 	c.listen.hear_all = c.listen.both_ts = c.listen.any_cc = true;
