@@ -68,6 +68,7 @@ typedef struct {
 	// volume step RADIO_BEEP_VOLUME_STEP by the gain added over that step's, so beeps stop getting louder there while
 	// voice still does (radio_beep_pcm_level). NULL: beeps follow the volume to the top
 	int16_t (*volume_db10)(uint8_t percent);
+	uint8_t beep_volume_step;	// 0 uses RADIO_BEEP_VOLUME_STEP
 	// Optional: during FM TX, send a single audio tone of hz instead of the microphone (1750 Hz burst, roger beep);
 	// 0 = the microphone again. False when the board can't (not in FM TX)
 	bool (*tx_tone)(uint16_t hz);

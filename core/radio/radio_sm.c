@@ -258,8 +258,9 @@ static uint8_t beep_level_now(const radio_sm_t *sm)
 	}
 	if (r->volume_db10 != NULL && vol > 0) {
 		// The volume scales the beep in the speaker path: above the cap step, softer by the gain added there
+		uint8_t cap_step = r->beep_volume_step ? r->beep_volume_step : RADIO_BEEP_VOLUME_STEP;
 		level = radio_beep_pcm_level(level, r->volume_db10((uint8_t)vol),
-					     r->volume_db10(radio_volume_percent(RADIO_BEEP_VOLUME_STEP)));
+					     r->volume_db10(radio_volume_percent(cap_step)));
 	}
 	return level;
 }

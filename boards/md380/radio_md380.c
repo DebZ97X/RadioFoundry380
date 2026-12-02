@@ -1174,6 +1174,7 @@ bool md380_chip_reg(uint8_t chip, uint8_t page, uint8_t reg, uint32_t *val, bool
 const hal_radio_t md380_radio = {
 	.init = init,
 #if CONFIG_BEEP
+	.beep_volume_step = 16,
 	.volume_db10 = volume_db10,	// the knob is only read: beeps stop getting louder past the cap step
 #endif
 	.set_mode = set_mode,
