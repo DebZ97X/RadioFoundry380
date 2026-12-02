@@ -2260,7 +2260,7 @@ static void test_msg_poll(void)
 }
 #endif
 
-void input_switch_hold(uint16_t zone) { (void)zone; }
+void input_switch_hold(uint16_t zone_index) { (void)zone_index; }
 
 int main(void)
 {
