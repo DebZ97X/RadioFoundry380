@@ -82,6 +82,9 @@ static struct {
 	// RX
 	uint8_t rx;
 	uint8_t call_lc[DMR_LC_BYTES];
+#ifdef HRC5000_COLD_PROBE
+	bool le_held_cold_raw, rx_cold_raw, rx_cold_guard_logged;
+#endif
 	int8_t call_ts;
 	bool rx_cc_known;	// view.rx_cc came from a burst that carries a color code (not burst A)
 	bool have_index;
@@ -614,6 +617,9 @@ static void rx_end(uint32_t now)
 	s.rx_cut = true;
 	s.rx_sync_cut = false;
 	s.rx = RXC_NONE;
+#ifdef HRC5000_COLD_PROBE
+	s.rx_cold_raw = false;
+#endif
 	s.have_index = false;
 	le_reset();
 	s.dirty = true;
@@ -1022,13 +1028,23 @@ static void rx_late_entry(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 
 	dmr_burst_t decoded;
 	uint8_t lc[DMR_LC_BYTES];
+#ifdef HRC5000_COLD_PROBE
+	bool cold_raw = false;
+#endif
 	if (rx_late_emb(b, slot, lc)) {
+#ifdef HRC5000_COLD_PROBE
+		cold_raw = b->cold_probe_emb;
+#endif
 		decoded = *b;
 		memcpy(decoded.lc, lc, sizeof(lc));
 		decoded.lc_valid = true;
 		b = &decoded;
 #if DMR_RX_TRACE
+#ifdef HRC5000_COLD_PROBE
+		dlog("cle raw ts%d @%u%s", b->ts, (unsigned)slot, b->cold_probe_emb ? " cold" : "");
+#else
 		dlog("cle raw ts%d @%u", b->ts, (unsigned)slot);
+#endif
 #endif
 	}
 
@@ -1050,10 +1066,17 @@ static void rx_late_entry(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 	if (!s.le_pair) {
 		s.le_burst = *b;
 		s.le_burst_slot = slot;
+#ifdef HRC5000_COLD_PROBE
+		s.le_held_cold_raw = cold_raw;
+#endif
 		s.le_held = true;
 		return;
 	}
 	rx_lc(from->lc, from, true, now);
+#ifdef HRC5000_COLD_PROBE
+	s.rx_cold_raw = s.rx != RXC_NONE && (from == b ? cold_raw : s.le_held_cold_raw);
+	s.rx_cold_guard_logged = false;
+#endif
 	s.have_index = false;
 	TR_WHAT('o');
 	if (s.rx == RXC_PLAY) {
@@ -1073,6 +1096,25 @@ static void rx_embedded(const dmr_burst_t *b, uint32_t now)
 
 	if (dmr_lc_is_voice(b->lc)) {
 		if (memcmp(b->lc, s.call_lc, DMR_LC_BYTES) != 0) {
+#ifdef HRC5000_COLD_PROBE
+			if (s.rx_cold_raw) {
+				dmr_lc_t active, candidate;
+				dmr_lc_unpack(s.call_lc, &active);
+				dmr_lc_unpack(b->lc, &candidate);
+				if (active.src != candidate.src || active.dst != candidate.dst ||
+				    active.flco != candidate.flco) {
+#if DMR_RX_TRACE
+					if (!s.rx_cold_guard_logged) {
+						dlog("cle guard ts%d %u>%u held %u>%u", b->ts,
+						     (unsigned)candidate.src, (unsigned)candidate.dst,
+						     (unsigned)active.src, (unsigned)active.dst);
+						s.rx_cold_guard_logged = true;
+					}
+#endif
+					return;
+				}
+			}
+#endif
 			rx_lc(b->lc, b, true, now);	// a new talker without a header (repeater)
 			s.have_index = false;
 		}
@@ -1249,6 +1291,10 @@ static void rx_burst(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 		if (rx_header_lc(b, DMR_RS_MASK_VOICE_HEADER, lc)) {
 			bool was = s.rx != RXC_NONE && memcmp(lc, s.call_lc, DMR_LC_BYTES) == 0;
 
+#ifdef HRC5000_COLD_PROBE
+			if (dmr_lc_is_voice(lc))
+				s.rx_cold_raw = false;
+#endif
 			rx_lc(lc, b, false, now);
 			if (s.rx != RXC_NONE) {
 				s.last_rx_ms = now;

@@ -62,6 +62,9 @@ typedef struct {
 	uint8_t lc[9];		// full LC without CRC
 	bool emb_valid;		// raw middle field sampled during a locked-slot handoff
 	uint8_t emb[6];
+#ifdef HRC5000_COLD_PROBE
+	bool cold_probe_emb;	// raw middle field came from the cold-acquisition probe
+#endif
 } dmr_burst_t;
 
 typedef enum {

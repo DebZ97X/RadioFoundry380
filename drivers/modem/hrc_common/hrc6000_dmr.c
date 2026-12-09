@@ -1471,6 +1471,11 @@ static void take(hrc6000_dmr_t *e, const hrc6000_rx_status_t *s, const dmr_burst
 		bool looking = !e->lc_given || (two && !slot_lc_open(e, ts - 1));
 		bool counted = e->voice_since_start > STALE_LC_VOICE;
 		bool selected_handoff = e->lc_slot_handoff && ts == e->lock_ts;
+#ifdef HRC5000_COLD_PROBE
+		b->cold_probe_emb = e->tr_probe_raw && ts == e->lock_ts &&
+				    (uint32_t)(e->tick - e->tr_probe_tick) < 48u;
+		selected_handoff |= b->cold_probe_emb;
+#endif
 		bool monitor = e->lock_ts == 0 && cc_any(e) && e->dev->chip->rx_voice_read != NULL;
 		if (e->cfg.repeater && (ts == 1 || ts == 2) && (selected_handoff || monitor))
 			b->emb_valid = hrc_read_burst(e->dev, HRC_PAGE_DATA, 0x30, b->emb, sizeof(b->emb));
@@ -1832,6 +1837,10 @@ static void tr_end(hrc6000_dmr_t *e)
 	if (e->tr_active) {
 		e->dev->chip->rx_decode(e->dev, false);
 		e->tr_active = false;
+#ifdef HRC5000_COLD_PROBE
+		e->tr_probe_raw = false;
+		e->tr_probe_baseline = false;
+#endif
 	}
 }
 
@@ -1839,7 +1848,7 @@ static void tr_end(hrc6000_dmr_t *e)
 // starts the decoder again and restarts the search window. What the port holds when the decoder starts is the last
 // burst of an earlier call: it is no burst of this one, or it would lock a slot and end the call once it never changes
 // late: a late entry report, a call already in its voice: no longer only the phase of a header heard before it
-static void tr_begin(hrc6000_dmr_t *e, bool late)
+static void tr_begin(hrc6000_dmr_t *e, bool late, bool probe)
 {
 	if (e->dev->chip->rx_voice_read == NULL || e->tx_state != TXS_IDLE) {
 		return;
@@ -1864,7 +1873,16 @@ static void tr_begin(hrc6000_dmr_t *e, bool late)
 	e->tr_index = 0;
 	e->tr_miss = 0;
 	e->tr_wait = 0;
-	if (!e->dev->chip->rx_voice_read(e->dev, e->tr_last)) {
+#ifdef HRC5000_COLD_PROBE
+	e->tr_probe_done = true;
+	e->tr_probe_baseline = probe;
+	e->tr_probe_raw = probe;
+	e->tr_probe_tick = e->tick;
+#else
+	(void)probe;
+#endif
+	// For the probe, the first successful scheduled read seeds the stale-port baseline.
+	if (!probe && !e->dev->chip->rx_voice_read(e->dev, e->tr_last)) {
 		memset(e->tr_last, 0, sizeof(e->tr_last));
 	}
 	e->st.tr_calls++;
@@ -1912,6 +1930,12 @@ static void tr_tick(hrc6000_dmr_t *e)
 	nb.len = DMR_VOICE_BYTES;
 	int good = e->tr_port_ok ? frames_good(e->tr_port) : -1;
 	memcpy(nb.payload, e->tr_port, DMR_VOICE_BYTES);
+#ifdef HRC5000_COLD_PROBE
+	if (e->tr_probe_baseline && good >= 0) {
+		memcpy(e->tr_last, nb.payload, sizeof(e->tr_last));
+		e->tr_probe_baseline = false;
+	}
+#endif
 	bool fresh = good >= 0 && memcmp(nb.payload, e->tr_last, sizeof(e->tr_last)) != 0;
 	if (good >= 0) {
 		memcpy(e->tr_last, nb.payload, sizeof(e->tr_last));
@@ -2101,6 +2125,14 @@ void hrc6000_dmr_isr_timeslot(hrc6000_dmr_t *e)
 	if (idle && (tc_ctl & CTL_RX) != 0 && (tc_prev & CTL_RX) != 0 && cach_on_air(e)) {
 		track_tc(e);
 	}
+#ifdef HRC5000_COLD_PROBE
+	// After stable slot timing, give a silent repeater acquisition one scheduled voice-port search.
+	if (!e->tr_probe_done && !e->tr_active && e->tx_state == TXS_IDLE &&
+	    e->dev->chip->rx_voice_read != NULL && e->cfg.repeater && e->lock_ts > 0 &&
+	    e->tick >= 48u && e->phase_ts[0] > 0 && e->phase_ts[1] > 0 && e->tc_agree > TC_STABLE) {
+		tr_begin(e, false, true);
+	}
+#endif
 	uint8_t ph = (uint8_t)(e->tick & 1u);
 	if (idle && (ctl_ended & CTL_RX) != 0) {
 		cc_tick_follow(e, ph);
@@ -2193,7 +2225,7 @@ static void sys_service(hrc6000_dmr_t *e, uint32_t t, bool at_tick)
 #endif
 		// A call's header, late entry or information report: its voice is read at the ticks from now on
 		if ((flags & (INT_RX_DATA | INT_RX_INFO | INT_LATE_ENTRY)) != 0) {
-			tr_begin(e, (flags & INT_LATE_ENTRY) != 0);
+			tr_begin(e, (flags & INT_LATE_ENTRY) != 0, false);
 		}
 		if ((flags & INT_REJECTED) != 0 && e->tx_state != TXS_IDLE && e->tx_access != DMR_ACCESS_IMPOLITE
 		    && !e->tx_abort_req) {
@@ -2294,6 +2326,11 @@ void hrc6000_dmr_run(hrc6000_dmr_t *e)
 	e->tx_state = TXS_IDLE;
 	txq_flush(e);
 	e->tick = 0;
+#ifdef HRC5000_COLD_PROBE
+	e->tr_probe_done = false;
+	e->tr_probe_baseline = false;
+	e->tr_probe_raw = false;
+#endif
 	e->timing = false;
 	e->pa_on = false;
 	e->rmo_seen = false;
@@ -2622,6 +2659,10 @@ void hrc6000_dmr_rx_lock_slot(hrc6000_dmr_t *e, int8_t ts)
 	bool changed = e->lock_ts > 0 && next > 0 && next != e->lock_ts;
 	if (next != e->lock_ts)
 		e->lc_slot_handoff = changed && e->dev->chip->rx_voice_read != NULL;
+#ifdef HRC5000_COLD_PROBE
+	if (next != e->lock_ts)
+		e->tr_probe_raw = false;
+#endif
 	e->lock_ts = next;
 	if (changed) {
 		tick_rx_reacquire_lc(e);
