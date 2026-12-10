@@ -14,6 +14,7 @@ CONFIG_UI_COLOR ?= n
 # What the radio's hardware can't do, one switch per line with the reason (tools/boards.py checks there is one;
 # docs/build-config.md, "Unsupported, not written, unconfirmed"): ci's maximal configuration leaves these off. USB
 # and USB_NETWORK are in the platform's list.
+BOARD_UNSUPPORTED += DMR_COLD_ACQ	# the modem lacks the tick-read voice port used by the startup probe
 BOARD_UNSUPPORTED += FONT_XL	# the 128x64 panel is too small for the large font
 BOARD_UNSUPPORTED += FONT_BIG	# the 9x18 font is drawn only on panels 220 px and wider; this one is 128x64
 BOARD_UNSUPPORTED += UI_COLOR	# the 128x64 panel is monochrome: no colors to set
@@ -23,6 +24,7 @@ CONFIG_GPS ?= n
 # more than the programming cable's 115200 baud PPP link carries (about 11.5 KB/s each way)
 CONFIG_NET_USRP ?= n
 BOARD_UNSUPPORTED += GPS	# no GPS receiver, and no room inside for one (owner, 2026-10-22)
+BOARD_UNSUPPORTED += BT_PTT	# no Bluetooth module: the SoC's UARTs are unused (docs/spec/hardware-dm1801pro.md 4)
 BOARD_UNSUPPORTED += GPS_SKY	# needs the GPS receiver (above)
 # What the hardware can do but this radio's driver or glue doesn't yet, the same way: off by default, and off in ci's
 # maximal configuration too
