@@ -2380,7 +2380,7 @@ static void test_raw_late_entry(void)
 	c.ts = 2;
 	c.talk_target.id = 91;
 
-	#ifdef HRC5000_COLD_PROBE
+#if CONFIG_DMR_COLD_ACQ
 	const int modes = 5;
 #else
 	const int modes = 4;
@@ -2404,7 +2404,7 @@ static void test_raw_late_entry(void)
 				.kind = DMR_BURST_VOICE, .voice_index = (uint8_t)(i + 1),
 				.ts = 2, .cc = 1, .sync = DMR_SYNC_BS, .len = 27,
 				.crc_ok = true, .in_step = true, .emb_valid = true,
-#ifdef HRC5000_COLD_PROBE
+#if CONFIG_DMR_COLD_ACQ
 				.cold_probe_emb = mode == 4,
 #endif
 			};
@@ -2418,7 +2418,7 @@ static void test_raw_late_entry(void)
 			CHECK(sink_log.begins == 1 && sink_log.frames > 0);
 			CHECK(sink_log.caller.late_entry && sink_log.caller.src == 3122516 && sink_log.caller.dst == 91);
 
-#ifdef HRC5000_COLD_PROBE
+#if CONFIG_DMR_COLD_ACQ
 			if (mode == 4) {
 				// The conflicting modem LC from the TS2 overwrite capture.
 				dmr_burst_t update = {

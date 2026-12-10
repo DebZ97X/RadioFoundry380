@@ -1471,7 +1471,7 @@ static void take(hrc6000_dmr_t *e, const hrc6000_rx_status_t *s, const dmr_burst
 		bool looking = !e->lc_given || (two && !slot_lc_open(e, ts - 1));
 		bool counted = e->voice_since_start > STALE_LC_VOICE;
 		bool selected_handoff = e->lc_slot_handoff && ts == e->lock_ts;
-#ifdef HRC5000_COLD_PROBE
+#if CONFIG_DMR_COLD_ACQ
 		b->cold_probe_emb = e->tr_probe_raw && ts == e->lock_ts &&
 				    (uint32_t)(e->tick - e->tr_probe_tick) < 48u;
 		selected_handoff |= b->cold_probe_emb;
@@ -1837,7 +1837,7 @@ static void tr_end(hrc6000_dmr_t *e)
 	if (e->tr_active) {
 		e->dev->chip->rx_decode(e->dev, false);
 		e->tr_active = false;
-#ifdef HRC5000_COLD_PROBE
+#if CONFIG_DMR_COLD_ACQ
 		e->tr_probe_raw = false;
 		e->tr_probe_baseline = false;
 #endif
@@ -1873,7 +1873,7 @@ static void tr_begin(hrc6000_dmr_t *e, bool late, bool probe)
 	e->tr_index = 0;
 	e->tr_miss = 0;
 	e->tr_wait = 0;
-#ifdef HRC5000_COLD_PROBE
+#if CONFIG_DMR_COLD_ACQ
 	e->tr_probe_done = true;
 	e->tr_probe_baseline = probe;
 	e->tr_probe_raw = probe;
@@ -1930,7 +1930,7 @@ static void tr_tick(hrc6000_dmr_t *e)
 	nb.len = DMR_VOICE_BYTES;
 	int good = e->tr_port_ok ? frames_good(e->tr_port) : -1;
 	memcpy(nb.payload, e->tr_port, DMR_VOICE_BYTES);
-#ifdef HRC5000_COLD_PROBE
+#if CONFIG_DMR_COLD_ACQ
 	if (e->tr_probe_baseline && good >= 0) {
 		memcpy(e->tr_last, nb.payload, sizeof(e->tr_last));
 		e->tr_probe_baseline = false;
@@ -2125,7 +2125,7 @@ void hrc6000_dmr_isr_timeslot(hrc6000_dmr_t *e)
 	if (idle && (tc_ctl & CTL_RX) != 0 && (tc_prev & CTL_RX) != 0 && cach_on_air(e)) {
 		track_tc(e);
 	}
-#ifdef HRC5000_COLD_PROBE
+#if CONFIG_DMR_COLD_ACQ
 	// After stable slot timing, give a silent repeater acquisition one scheduled voice-port search.
 	if (!e->tr_probe_done && !e->tr_active && e->tx_state == TXS_IDLE &&
 	    e->dev->chip->rx_voice_read != NULL && e->cfg.repeater && e->lock_ts > 0 &&
@@ -2326,7 +2326,7 @@ void hrc6000_dmr_run(hrc6000_dmr_t *e)
 	e->tx_state = TXS_IDLE;
 	txq_flush(e);
 	e->tick = 0;
-#ifdef HRC5000_COLD_PROBE
+#if CONFIG_DMR_COLD_ACQ
 	e->tr_probe_done = false;
 	e->tr_probe_baseline = false;
 	e->tr_probe_raw = false;
@@ -2659,7 +2659,7 @@ void hrc6000_dmr_rx_lock_slot(hrc6000_dmr_t *e, int8_t ts)
 	bool changed = e->lock_ts > 0 && next > 0 && next != e->lock_ts;
 	if (next != e->lock_ts)
 		e->lc_slot_handoff = changed && e->dev->chip->rx_voice_read != NULL;
-#ifdef HRC5000_COLD_PROBE
+#if CONFIG_DMR_COLD_ACQ
 	if (next != e->lock_ts)
 		e->tr_probe_raw = false;
 #endif

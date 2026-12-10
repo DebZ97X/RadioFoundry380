@@ -8,6 +8,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "config.h"
 
 typedef enum { DMR_SYNC_NONE, DMR_SYNC_MS, DMR_SYNC_BS, DMR_SYNC_TS1, DMR_SYNC_TS2 } dmr_sync_family_t;
 
@@ -62,7 +63,7 @@ typedef struct {
 	uint8_t lc[9];		// full LC without CRC
 	bool emb_valid;		// raw middle field sampled during a locked-slot handoff
 	uint8_t emb[6];
-#ifdef HRC5000_COLD_PROBE
+#if CONFIG_DMR_COLD_ACQ
 	bool cold_probe_emb;	// raw middle field came from the cold-acquisition probe
 #endif
 } dmr_burst_t;
