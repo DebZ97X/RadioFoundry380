@@ -3160,6 +3160,47 @@ static void test_late_entry(void)
 	CHECK(V()->phase == DMR_CALL_PHASE_RX_BUSY && sink_log.ends == 4);
 }
 
+static void test_muted_late_entry_after_slot_change(void)
+{
+	dmr_call_config_t c = base_cfg();
+	uint8_t lc[9];
+	unsigned frame = 1;
+
+	c.rmo = true;
+	c.ts = 2;
+	setup_repeater(&c);
+	mk_lc(lc, 0, TG_TALK, 9997030);
+	rx_header_at(lc, 1, 2, DMR_SYNC_BS, false, 100);
+	run_ms(60);
+	rx_voice_at(0, 1, 2, DMR_SYNC_BS, &frame, NULL, false, 102);
+	run_ms(60);
+	CHECK(V()->phase == DMR_CALL_PHASE_RX_VOICE && sink_log.frames > 0);
+
+	c.ts = 1;
+	dmr_call_configure(&c);
+	dmr_call_recheck_selected_channel();
+	dmr_call_poll(now);
+	CHECK(V()->phase != DMR_CALL_PHASE_RX_VOICE);
+	mk_lc(lc, 0, 1234, 9997040);
+
+	// Join the non-matching group mid-call on the opposite physical slot.
+	for (unsigned i = 0; i < 6; i++) {
+		rx_voice_at((uint8_t)i, 1, 1, DMR_SYNC_BS, &frame, i == 5 ? lc : NULL, false, 113 + 2 * i);
+		run_ms(60);
+	}
+	CHECK(V()->phase == DMR_CALL_PHASE_RX_BUSY && V()->caller.dst == 1234);
+
+	dmr_call_reset_stats();
+	for (unsigned i = 0; i < 12; i++) {
+		rx_voice_at((uint8_t)(i % 6), 1, 1, DMR_SYNC_BS, &frame, NULL, false, 125 + 2 * i);
+		run_ms(60);
+		CHECK(V()->phase == DMR_CALL_PHASE_RX_BUSY && V()->caller.dst == 1234);
+	}
+	dmr_call_stats_t st;
+	dmr_call_get_stats(&st);
+	CHECK(st.rx_end_fade == 0 && sink_log.begins == 1);
+}
+
 static void test_dmo_other_slot_late_entry(void)
 {
 	dmr_call_config_t c = base_cfg();
@@ -4872,6 +4913,7 @@ int main(void)
 	test_rx_resumed_call();
 	test_late_entry();
 	test_raw_late_entry();
+	test_muted_late_entry_after_slot_change();
 	test_dmo_other_slot_late_entry();
 	test_dmo_slot_label_flip();
 	test_alias_and_privacy();

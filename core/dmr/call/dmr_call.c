@@ -95,6 +95,7 @@ static struct {
 	uint8_t next_index;
 	uint32_t last_voice_ms;	// last voice burst of the call played (arrival)
 	uint32_t last_voice_slot;	// ... its slot counter from the modem, 0 = none
+	uint32_t rx_phase_slot;		// slot counter of the active call's latest voice burst, even if muted
 	uint32_t last_rx_ms;	// last burst of the call (played or not)
 	uint32_t last_activity_ms;	// last non-idle burst on our slot with our CC
 	bool activity_seen;
@@ -1290,9 +1291,9 @@ static void rx_burst(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 		return;
 	}
 	// Once a call is active, slot-counter parity is its physical slot. Some modems relabel that slot mid-call (#509).
-	bool have_call_phase = s.rx != RXC_NONE && s.rx_voice_heard && slot != 0 && s.last_voice_slot != 0;
+	bool have_call_phase = s.rx != RXC_NONE && s.rx_voice_heard && slot != 0 && s.rx_phase_slot != 0;
 	bool other_slot = have_call_phase
-		? ((slot - s.last_voice_slot) & 1u) != 0
+		? ((slot - s.rx_phase_slot) & 1u) != 0
 		: (!sfr_user() && !s.cfg.listen.both_ts && slot_known && b->ts != s.cfg.ts) ||
 			  (s.rx != RXC_NONE && b->ts != 0 && s.call_ts != 0 && b->ts != s.call_ts);
 
@@ -1403,6 +1404,7 @@ static void rx_burst(const dmr_burst_t *b, uint32_t now, uint32_t slot)
 	}
 	// The call's color code and slot when the burst that started it (a late entry at A, simplex) didn't give them
 	if (s.rx != RXC_NONE && b->kind == DMR_BURST_VOICE) {
+		s.rx_phase_slot = slot;
 		if (!s.rx_cc_known && cc_known(b)) {
 			s.rx_cc_known = true;
 			s.view.rx_cc = b->cc;
@@ -2335,6 +2337,7 @@ static void handle_event(const evq_item_t *it, uint32_t now)
 			// Keep the identified clear call; the next voice burst establishes its cadence.
 			s.have_index = false;
 			s.last_voice_slot = 0;
+			s.rx_phase_slot = 0;
 			le_reset();
 			break;
 		}
