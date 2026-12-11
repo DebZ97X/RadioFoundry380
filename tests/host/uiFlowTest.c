@@ -847,6 +847,23 @@ static const flow_t flows[] = {
 	  "split=0 txhz=147660000 toast=RPT", 1, false },
 	{ "21 Quick Talkaround on simplex", "dlmode:fm", "quick 6", "split=0 toast=Not_used_here", 2, false },
 #endif
+#if CONFIG_UI_SETTINGS
+	{ "Quick layouts: hold and cancel", "down quick", "long:6 back",
+	  "screen=quick vox=0 split=0", 2, false },
+	{ "Quick layouts: assign Talkaround with VOX available", "down quick long:6 up up up up ok",
+	  "6", "screen=quick vox=0 split=1", 1, false },
+	{ "Quick layouts: moving an action empties the old tile",
+	  "down quick long:6 up up up up ok long:3 up up up up ok 6",
+	  "3", "screen=quick vox=0 split=1", 1, false },
+#if CONFIG_VOX
+	{ "Quick layouts: restore a single tile",
+	  "down quick long:6 up up up up ok long:6 up up ok",
+	  "6", "screen=quick vox=1 split=0", 1, false },
+	{ "Quick layouts: restore all requires confirmation",
+	  "down quick long:6 up up up up ok long:6 up ok down ok",
+	  "6", "screen=quick vox=1 split=0", 1, false },
+#endif
+#endif
 	{ "21 monitor latch (FM)", "down", "quick 5", "monitor=1", 2, false },
 	{ "3 focus follows the row", "", "tt down", "focusid=91", 2, false },
 	{ "3 focus cleared on Home", "tt down", "long:back", "focusid=0", 1, false },

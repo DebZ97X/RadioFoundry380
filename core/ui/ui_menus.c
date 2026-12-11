@@ -8171,6 +8171,114 @@ static const ui_scr_def_t home_screen = {
 static const ui_scr_def_t quick_screen = {
 	.name = "quick", .flags = SF_FIELD, .key = ui_quick_key, .draw = ui_quick_draw, .enter = ui_quick_enter,
 };
+#if CONFIG_UI_SETTINGS
+#define QUICK_RESTORE_PROMPT 0x100u
+
+static const char *quick_pick_title(void)
+{
+	static char title[32];
+	sbuf_t b;
+	sb_init(&b, title, sizeof title);
+	sb_str(&b, TR(QUICK_ASSIGN_TILE, "Assign Quick"));
+	sb_chr(&b, ' ');
+	sb_u32(&b, ui_frame()->arg % UI_QUICK_TILES + 1u, 1);
+	return title;
+}
+
+static const char *quick_restore_title(void)
+{
+	static const tr_id_t titles[] = {
+		TRN(QUICK_RESTORE_FM_MEM, "Restore FM Memory?"),
+		TRN(QUICK_RESTORE_FM_VFO, "Restore FM VFO?"),
+		TRN(QUICK_RESTORE_DMR_MEM, "Restore DMR Memory?"),
+		TRN(QUICK_RESTORE_DMR_VFO, "Restore DMR VFO?"),
+	};
+	return tr(titles[(ui_frame()->arg & ~QUICK_RESTORE_PROMPT) / UI_QUICK_TILES]);
+}
+
+static uint16_t quick_pick_count(void)
+{
+	if (ui_frame()->arg & QUICK_RESTORE_PROMPT)
+		return 2;
+
+	uint16_t count = 3;	// Empty, Restore Tile, Restore All
+	for (uint8_t kind = 0; kind < QT_COUNT; kind++)
+		count += ui_quick_assignable(kind, ui_view());
+	return count;
+}
+
+static uint8_t quick_pick_action(uint16_t row)
+{
+	for (uint8_t kind = 0; kind < QT_COUNT; kind++)
+		if (ui_quick_assignable(kind, ui_view()) && row-- == 0)
+			return kind;
+	return QT_EMPTY;
+}
+
+static void quick_pick_item(uint16_t row, ui_item_t *it)
+{
+	const char *label;
+	if (ui_frame()->arg & QUICK_RESTORE_PROMPT) {
+		label = row == 0 ? TR(QUICK_RESTORE_KEEP, "Keep layout") : TR(QUICK_RESTORE_CONFIRM, "Yes, restore");
+	} else {
+		uint16_t count = quick_pick_count();
+		label = row == count - 1 ? TR(QUICK_RESTORE_ALL, "Restore All") :
+			row == count - 2 ? TR(QUICK_RESTORE_TILE, "Restore Tile") :
+			ui_quick_name(quick_pick_action(row));
+	}
+	str_copy(it->label, sizeof it->label, label);
+}
+
+static void quick_pick_select(uint16_t row, bool hold)
+{
+	(void)hold;
+	uint16_t arg = ui_frame()->arg;
+	uint16_t slot = arg & ~QUICK_RESTORE_PROMPT;
+	uint8_t layout = (uint8_t)(slot / UI_QUICK_TILES), tile = (uint8_t)(slot % UI_QUICK_TILES);
+	uint8_t tiles[UI_QUICK_TILES] = { 0 };
+
+	if (arg & QUICK_RESTORE_PROMPT) {
+		ui_pop();
+		if (row == 1) {
+			ui_svc_quick_save(layout, tiles);
+			ui_pop();
+		}
+		return;
+	}
+	if (ui_quick_layout(ui_view()) != layout) {
+		ui_pop();	// the radio changed mode while the picker was open
+		return;
+	}
+	uint16_t count = quick_pick_count();
+	if (row == count - 1) {
+		ui_push(SCR_QUICK_PICK, arg | QUICK_RESTORE_PROMPT);
+		return;
+	}
+
+	bool restore = row == count - 2;
+	uint8_t chosen = restore ? ui_quick_default(tile, ui_view()) : quick_pick_action(row);
+	for (uint8_t i = 0; i < UI_QUICK_TILES; i++) {
+		tiles[i] = ui_svc_quick_tile(layout, i);
+		if (i != tile && chosen != QT_EMPTY && ui_quick_kind(i, ui_view()) == chosen)
+			tiles[i] = QT_EMPTY + 1;
+	}
+	tiles[tile] = restore ? 0 : chosen + 1u;
+	ui_svc_quick_save(layout, tiles);
+	ui_pop();
+}
+
+static const char *quick_picker_title(void)
+{
+	return ui_frame()->arg & QUICK_RESTORE_PROMPT ? quick_restore_title() : quick_pick_title();
+}
+
+static const ui_scr_def_t quick_picker_screen = {
+	.name = "quick-pick", .flags = SF_LIST | SF_FIELD, .title = quick_picker_title,
+	.hint = TRN(HINT_OK_CHOOSE_BACK_CANCELS, "OK choose  Back cancel"),
+	.count = quick_pick_count, .item = quick_pick_item, .select = quick_pick_select,
+};
+#endif
+
 static const ui_scr_def_t diag_screen = {
 	.name = "diag", .flags = 0, .key = ui_diag_key, .draw = ui_diag_draw,
 };
@@ -8268,6 +8376,9 @@ static const ui_scr_def_t cpf_screen = {
 };
 
 const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+#if CONFIG_UI_SETTINGS
+	[SCR_QUICK_PICK] = &quick_picker_screen,
+#endif
 	[SCR_HOME] = &home_screen, [SCR_QUICK] = &quick_screen, [SCR_HUB] = &hub_screen,
 	[SCR_FIND] = &ui_find_screen, [SCR_ACTIONS] = &actions_screen, [SCR_CONTACTS] = &contacts_screen,
 	[SCR_MESSAGES] = &messages_screen, [SCR_MESSAGE] = &message_screen, [SCR_COMPOSE] = &compose_screen,

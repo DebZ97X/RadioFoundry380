@@ -478,6 +478,11 @@ enum {
 	UI_ACCENT_DEFAULT, UI_ACCENT_RED, UI_ACCENT_ORANGE, UI_ACCENT_YELLOW, UI_ACCENT_TEAL, UI_ACCENT_BLUE,
 	UI_ACCENT_PURPLE, UI_ACCENT_PINK, UI_ACCENT_COUNT
 };
+#if CONFIG_UI_SETTINGS
+#define UI_QUICK_LAYOUTS 4
+uint8_t ui_svc_quick_tile(uint8_t layout, uint8_t tile);
+void ui_svc_quick_save(uint8_t layout, const uint8_t tiles[9]);
+#endif
 int32_t ui_svc_setting_get(uint8_t id);
 bool ui_svc_setting_set(uint8_t id, int32_t value);
 // The RAM table behind the stub (defaults until set): for the settings no package stores

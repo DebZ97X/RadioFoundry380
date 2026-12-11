@@ -2673,8 +2673,20 @@ void ui_svc_next_aes_key(channel_t *c)
 }
 #endif
 
+#if CONFIG_UI_SETTINGS
+static uint8_t sim_quick_tiles[UI_QUICK_LAYOUTS][9];
+uint8_t ui_svc_quick_tile(uint8_t layout, uint8_t tile) { return sim_quick_tiles[layout][tile]; }
+void ui_svc_quick_save(uint8_t layout, const uint8_t tiles[9])
+{
+	memcpy(sim_quick_tiles[layout], tiles, sizeof sim_quick_tiles[layout]);
+}
+#endif
+
 void sim_reset(const sim_geom_t *g, sim_map_t map)
 {
+#if CONFIG_UI_SETTINGS
+	memset(sim_quick_tiles, 0, sizeof sim_quick_tiles);
+#endif
 	emergency_on = false;
 	sim_foreign = sim_held = false;
 	disp.width = g->w;

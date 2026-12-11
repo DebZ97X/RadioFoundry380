@@ -422,6 +422,20 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 	}
 }
 
+#if CONFIG_UI_SETTINGS
+uint8_t ui_svc_quick_tile(uint8_t layout, uint8_t tile)
+{
+	return (uint8_t)settings_read_field(offsetof(settings_t, quick_tiles) + layout * 9u + tile, 1);
+}
+
+void ui_svc_quick_save(uint8_t layout, const uint8_t tiles[9])
+{
+	settings_t *st = settings_begin();
+	memcpy(st->quick_tiles[layout], tiles, sizeof st->quick_tiles[layout]);
+	settings_end(hal_millis());
+}
+#endif
+
 int32_t ui_svc_setting_get(uint8_t id)
 {
 #if CONFIG_KEY_ASSIGN

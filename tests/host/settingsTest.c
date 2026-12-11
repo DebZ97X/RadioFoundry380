@@ -964,7 +964,8 @@ static void test_settings_layout(void)
 		{ offsetof(settings_t, reserved11), 407 },
 		{ offsetof(settings_t, aes_mi_res), 408 },
 	};
-	CHECK(sizeof(settings_t) == 412);
+	CHECK(offsetof(settings_t, quick_tiles) == 412);
+	CHECK(sizeof(settings_t) == 448);
 	for (unsigned i = 0; i < sizeof(offs) / sizeof(offs[0]); i++) {
 		if (offs[i].got != offs[i].want) {
 			printf("FAIL settings_t field %u at %zu, layout 1 has it at %zu\n", i, offs[i].got, offs[i].want);
@@ -1314,6 +1315,34 @@ static void test_selector_keys_upgrade(void)
 }
 #endif
 
+static void test_quick_layout_storage(void)
+{
+	settings_t s;
+	sim_flash_create(FLASH_SIZE, &map);
+	boot();
+	settings_read(&s);
+	for (unsigned layout = 0; layout < 4; layout++)
+		CHECK(s.quick_tiles[layout][5] == 0);
+
+	settings_t *w = settings_begin();
+	w->quick_tiles[0][5] = 17;
+	w->quick_tiles[3][5] = 18;
+	settings_end(1);
+	CHECK(settings_flush());
+	boot();
+	settings_read(&s);
+	CHECK(s.quick_tiles[0][5] == 17 && s.quick_tiles[3][5] == 18);
+	CHECK(s.quick_tiles[1][5] == 0 && s.quick_tiles[2][5] == 0);
+
+	w = settings_begin();
+	memset(w->quick_tiles[0], 0, sizeof w->quick_tiles[0]);
+	settings_end(2);
+	CHECK(settings_flush());
+	boot();
+	settings_read(&s);
+	CHECK(s.quick_tiles[0][5] == 0 && s.quick_tiles[3][5] == 18);
+}
+
 int main(void)
 {
 #if RFOUNDRY_CHANNEL_SWITCH
@@ -1329,6 +1358,7 @@ int main(void)
 	test_hold_claim();
 	test_native_and_jobs();
 	test_settings_layout();
+	test_quick_layout_storage();
 	test_crash_bits();
 	test_read_field();
 	test_sound_flags();

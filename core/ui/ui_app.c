@@ -1482,6 +1482,8 @@ static void quick_activate(int tile)
 	char label[20], value[12];
 	ui_st.quick_focus = (uint8_t)tile;
 	uint8_t kind = ui_quick_kind(tile, view);
+	if (kind == QT_EMPTY)
+		return;
 	if (!ui_quick_tile(tile, view, &ui_st, label, sizeof label, value, sizeof value)) {
 		quick_unavailable(kind);
 		return;
@@ -1648,6 +1650,11 @@ bool ui_quick_key(const input_event_t *ev)
 		} else if (d == 0) {
 			ui_st.quick_edit = false;
 			ui_push(SCR_SETTINGS, 0);
+#if CONFIG_UI_SETTINGS
+		} else if (ev->gesture == GESTURE_LONG && !ui_st.quick_edit && ui_quick_layout(view) >= 0) {
+			ui_st.quick_focus = (uint8_t)(d - 1);
+			ui_push(SCR_QUICK_PICK, (uint16_t)(ui_quick_layout(view) * UI_QUICK_TILES + d - 1));
+#endif
 		} else {
 			ui_st.quick_edit = false;
 			quick_activate(d - 1);

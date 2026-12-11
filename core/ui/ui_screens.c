@@ -3717,7 +3717,10 @@ void ui_draw_hotspot(const radio_view_t *v, const hotspot_view_t *h, const ui_st
 
 // --- Quick settings (3x3 grid, positions match the keypad; a numbered list on 128x64) ---
 
-uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+#if !CONFIG_UI_SETTINGS
+static
+#endif
+uint8_t ui_quick_default(int pos, const radio_view_t *v)
 {
 	static const uint8_t fm[UI_QUICK_TILES] = {
 		QT_POWER, QT_SQUELCH, QT_TONE, QT_MODE, QT_MONITOR, QT_VOX, QT_SCAN, QT_BANDWIDTH, QT_BRIGHTNESS,
@@ -3742,8 +3745,62 @@ static bool feat(uint32_t f)
 	return (ui_svc_features() & f) != 0;
 }
 
-bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *label, size_t label_len,
-	char *value, size_t value_len)
+#if CONFIG_UI_SETTINGS
+int ui_quick_layout(const radio_view_t *v)
+{
+	if (v->ch.mode == RADIO_MODE_FM)
+		return v->vfo ? 1 : 0;
+	if (v->ch.mode == RADIO_MODE_DMR)
+		return v->vfo ? 3 : 2;
+	return -1;
+}
+#endif
+
+uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+{
+#if CONFIG_UI_SETTINGS
+	int layout = ui_quick_layout(v);
+	if (layout >= 0 && pos >= 0 && pos < UI_QUICK_TILES) {
+		uint8_t saved = ui_svc_quick_tile((uint8_t)layout, (uint8_t)pos);
+		if (saved > 0 && saved <= QT_COUNT)
+			return saved - 1u;
+	}
+#endif
+	return ui_quick_default(pos, v);
+}
+
+#if CONFIG_UI_SETTINGS
+bool ui_quick_assignable(uint8_t kind, const radio_view_t *v)
+{
+	bool fm = v->ch.mode == RADIO_MODE_FM;
+
+	switch (kind) {
+	case QT_POWER:
+	case QT_BRIGHTNESS:
+		return true;
+	case QT_SCAN: return feat(UI_FEAT_SCAN);
+	case QT_MODE: return v->vfo && CONFIG_VFO_FM && CONFIG_VFO_DMR && feat(UI_FEAT_MODE);
+	case QT_TO_VFO: return !v->vfo && (fm ? CONFIG_VFO_FM : CONFIG_VFO_DMR);
+	case QT_SPLIT: return v->vfo && (fm ? CONFIG_VFO_FM : CONFIG_VFO_DMR);
+	case QT_SQUELCH:
+	case QT_BANDWIDTH:
+	case QT_TALKAROUND:
+		return fm;
+	case QT_TONE: return fm && CONFIG_SUBTONE;
+	case QT_MONITOR: return fm && feat(UI_FEAT_MONITOR_LATCH);
+	case QT_VOX: return fm && CONFIG_VOX && feat(UI_FEAT_VOX);
+	case QT_TIMESLOT: return !fm && feat(UI_FEAT_TIMESLOT);
+	case QT_CC: return !fm && feat(UI_FEAT_COLOR_CODE);
+	case QT_HEAR_ALL: return !fm && feat(UI_FEAT_HEAR_ALL);
+	case QT_PRIVACY: return !fm && CONFIG_DMR_PRIVACY && feat(UI_FEAT_PRIVACY);
+	case QT_TALK_TO: return !fm && feat(UI_FEAT_TALK_TARGET);
+	default: return false;
+	}
+}
+#else
+static
+#endif
+const char *ui_quick_name(uint8_t kind)
 {
 	// The whole word, and an abbreviation of 6 characters at most for a tile (font.h alternates), so a tile's name
 	// never runs into the next tile's digit in the label font. Written out (no macro): tools/i18n.py reads the marks
@@ -3770,13 +3827,21 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 		[QT_TO_VFO] = TRN(QUICK_LABEL_COPY_TO_VFO, TEXT_ALT_OPEN "Copy to VFO"
 			TEXT_ALT_NEXT "To VFO" TEXT_ALT_CLOSE),
 		[QT_SPLIT] = TRN(QUICK_LABEL_TX_FREQ, TEXT_ALT_OPEN "TX freq" TEXT_ALT_NEXT "TXFreq" TEXT_ALT_CLOSE),
+		[QT_EMPTY] = TRN(QUICK_LABEL_EMPTY, "Empty"),
 	};
+
+	return tr(names[kind]);
+}
+
+bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *label, size_t label_len,
+	char *value, size_t value_len)
+{
 	uint8_t kind = ui_quick_kind(tile, v);
 	bool editing = s->quick_edit && s->quick_focus == tile;
 	sbuf_t b;
 	sb_init(&b, label, label_len);
 	sb_chr(&b, (char)('1' + tile));
-	sb_str(&b, tr(names[kind]));
+	sb_str(&b, ui_quick_name(kind));
 	sb_init(&b, value, value_len);
 	switch (kind) {
 	case QT_POWER:

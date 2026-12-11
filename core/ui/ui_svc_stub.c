@@ -241,5 +241,9 @@ bool ui_svc_ram_set(uint8_t id, int32_t value)
 	return true;
 }
 
+#if CONFIG_UI_SETTINGS
+WEAK uint8_t ui_svc_quick_tile(uint8_t layout, uint8_t tile) { (void)layout; (void)tile; return 0; }
+WEAK void ui_svc_quick_save(uint8_t layout, const uint8_t tiles[9]) { (void)layout; (void)tiles; }
+#endif
 WEAK int32_t ui_svc_setting_get(uint8_t id) { return ui_svc_ram_get(id); }
 WEAK bool ui_svc_setting_set(uint8_t id, int32_t value) { return ui_svc_ram_set(id, value); }

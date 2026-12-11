@@ -152,9 +152,17 @@ enum {
 	QT_TO_VFO,		// on a channel, in place of QT_MODE: copy the channel to the VFO
 	QT_SPLIT,		// in the VFO, in place of QT_MONITOR (FM) / QT_PRIVACY (DMR): the TX frequency or offset
 	QT_TALKAROUND,		// FM tile 6 in builds without VOX
+	QT_EMPTY,
+	QT_COUNT		// persisted as kind + 1; append new actions before QT_COUNT
 };
 // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
 uint8_t ui_quick_kind(int pos, const radio_view_t *v);
+#if CONFIG_UI_SETTINGS
+int ui_quick_layout(const radio_view_t *v);
+uint8_t ui_quick_default(int pos, const radio_view_t *v);
+const char *ui_quick_name(uint8_t kind);
+bool ui_quick_assignable(uint8_t kind, const radio_view_t *v);
+#endif
 // True when a contact name only repeats its ID ("TG 123" for talkgroup 123): Home then shows the ID once
 bool ui_name_is_id(const char *name, uint32_t id, bool private_call);
 
