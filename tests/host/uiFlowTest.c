@@ -56,6 +56,12 @@ typedef struct {
 	  "screen=message focus=Full_message", 1, false }, \
 	{ "7 PTT in Full message calls the sender", "msg:9991234," LONG_TEXT " wait:9000 ok 2 ok ok", "ptt", \
 	  "txid=9991234 txpriv=1", 1, false },
+// One more row from the end of a stored channel's editor when Delete Memory is available.
+#if CONFIG_ZONE_EDIT
+#define CE_DELETE_UP " up"
+#else
+#define CE_DELETE_UP ""
+#endif
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
@@ -238,8 +244,8 @@ static const flow_t flows[] = {
 	{ "stored P25 channel as FM: yes saves", "chkind:3,p25 ok 5 ok down down ok long:ok", "down ok",
 	  "screen=channel writes=1 toast=Saved_channel_3 shows=FM hides=NAC", 2, true },
 	// Save as new channel takes nothing from the stored one: not asked
-	{ "stored P25 channel as FM: a new channel isn't asked", "chkind:3,p25 ok 5 ok down down ok", "up up up ok",
-	  "screen=channel writes=1 toast=Saved_as_channel_41", 4, true },
+	{ "stored P25 channel as FM: a new channel isn't asked", "chkind:3,p25 ok 5 ok down down ok", "up up up" CE_DELETE_UP " ok",
+	  "screen=channel writes=1 toast=Saved_as_channel_41", 4 + CONFIG_ZONE_EDIT, true },
 #if CONFIG_NXDN
 	// The same from NXDN: its RAN and rate, no color code or timeslot; an ID past NXDN's range is refused
 	{ "NXDN new from current: RAN", "dlmode:nxdn", "ok 5 up up up ok down down down",
@@ -633,7 +639,7 @@ static const flow_t flows[] = {
 	// task-flows.md 12 says 3: the VFO row is first but Channels opens on the current zone (flow 2), so one Up
 	{ "C channels: every channel", "", "ok 5", "screen=channels focus=3_", 2, false },
 	{ "C a channel's settings", "", "ok 5 ok", "screen=channel", 3, false },
-	// The channel's last rows are Tune to this ch, Share channel to... (with zone sharing) and Save as new channel: Ups from
+	// The channel's last rows are Tune to this ch, Share channel to... (with zone sharing) and Save as new channel, followed by Delete Memory: Ups from
 	// the first row (lists wrap)
 #if CONFIG_ZONE_SHARE
 #define CE_SHARE_UP	" up"
@@ -642,13 +648,13 @@ static const flow_t flows[] = {
 #define CE_SHARE_UP	""
 #define CE_SHARE_PRESS	0
 #endif
-	{ "C go to it from its settings", "ok 5 down down ok", "up up" CE_SHARE_UP " ok", "screen=home pos=5",
-	  3 + CE_SHARE_PRESS, false },
+	{ "C go to it from its settings", "ok 5 down down ok", "up up" CE_SHARE_UP CE_DELETE_UP " ok", "screen=home pos=5",
+	  3 + CE_SHARE_PRESS + CONFIG_ZONE_EDIT, false },
 #if CONFIG_ZONE_SHARE
 	// Share channel to... sends the channel by its number, then the editor stays (zone-share.md 7)
-	{ "C share channel to... from its settings", "ok 5 down down ok", "up up ok", "shows=Share_To zs_sends=0", 3,
+	{ "C share channel to... from its settings", "ok 5 down down ok", "up up" CE_DELETE_UP " ok", "shows=Share_To zs_sends=0", 3 + CONFIG_ZONE_EDIT,
 	  false },
-	{ "C the channel goes, back in its settings", "ok 5 down down ok up up ok", "ok",
+	{ "C the channel goes, back in its settings", "ok 5 down down ok up up" CE_DELETE_UP " ok", "ok",
 	  "screen=channel zs_sends=1 zs_one=1 zs_zone=65535 zs_pos=5", 1, false },
 #endif
 #endif
@@ -679,6 +685,13 @@ static const flow_t flows[] = {
 	{ "21 1 cycles punctuation", "ok 5 ok ok quick quick quick quick quick quick quick quick quick quick", "1 1 1 1", "showsraw=,_", 4, false },
 	{ "21 a slow * deletes, no key lock", "ok 5 ok ok 4 6", "long:quick", "shows=COUNTY_DMRG locked=0", 1, false },
 	{ "21 a held digit types itself", "ok 5 ok ok quick quick quick quick quick quick quick quick quick quick", "long:7", "showsraw=7_", 1, false },
+#if CONFIG_ZONE_EDIT && CONFIG_CHANNEL_EDIT
+	{ "Delete Memory defaults to Keep memory", "ok 5 ok up ok", "ok",
+	  "screen=channel writes=0", 1, false },
+	{ "Delete Memory frees a newly saved channel",
+	  "ok 5 up up up ok long:ok up ok", "down ok",
+	  "screen=channels writes=2 hides=41_COUNTY_DMR_2", 2, true },
+#endif
 	{ "22 new from current settings, saved", "", "ok 5 up up up ok long:ok",
 	  "writes=1 toast=Saved_as_channel_41", 7, true },
 	// The channel editor's rules (ui.md 2.1). Channel 1 is an FM repeater (146.940, TX 600 kHz below), channel 3 DMR
@@ -756,16 +769,16 @@ static const flow_t flows[] = {
 	{ "E a name to save", "ok 5 ok ok quick quick quick quick quick quick quick quick quick quick", "ok long:ok",
 	  "toast=Give_it_a_name writes=0", 2, false },
 	{ "E nothing changed to save", "ok 5 ok", "long:ok", "toast=No_changes writes=0", 1, false },
-	{ "E go to it asks for a save first", "ok 5 ok down down ok", "up up up up up" CE_SHARE_UP " ok",
+	{ "E go to it asks for a save first", "ok 5 ok down down ok", "up up up up up" CE_SHARE_UP CE_DELETE_UP " ok",
 	  "toast=Save_first screen=channel",
-	  6 + CE_SHARE_PRESS, false },
+	  6 + CE_SHARE_PRESS + CONFIG_ZONE_EDIT, false },
 #if CONFIG_ZONE_SHARE
-	{ "E share asks for a save first", "ok 5 ok down down ok", "up up up up up ok",
-	  "toast=Save_first screen=channel zs_sends=0", 6, false },
+	{ "E share asks for a save first", "ok 5 ok down down ok", "up up up up up" CE_DELETE_UP " ok",
+	  "toast=Save_first screen=channel zs_sends=0", 6 + CONFIG_ZONE_EDIT, false },
 #endif
 	{ "E saved: Back leaves without asking", "ok 5 ok down down ok", "long:ok back", "screen=channels writes=1", 2,
 	  true },
-	{ "E save as new takes the next free number", "ok 5 ok up ok", "ok", "toast=Saved_as_channel_42 writes=2", 1, true },
+	{ "E save as new takes the next free number", "ok 5 ok up" CE_DELETE_UP " ok", "ok", "toast=Saved_as_channel_42 writes=2", 1, true },
 	{ "E the new channel is in the list", "ok 5 up up up ok long:ok", "back up", "focus=41_COUNTY_DMR_2", 2, true },
 	{ "E new from the VFO is named by its frequency", "ok 4 up ok", "ok 5 ok", "shows=146.520 shows=41", 3, false },
 #endif
@@ -848,6 +861,34 @@ static const flow_t flows[] = {
 	{ "21 Quick Talkaround on simplex", "dlmode:fm", "quick 6", "split=0 toast=Not_used_here", 2, false },
 #endif
 #if CONFIG_UI_SETTINGS
+#if CONFIG_CHANNEL_EDIT && CONFIG_VFO_FM
+	{ "Quick layouts: Copy to Memory opens an unsaved VFO copy",
+	  "ok 4 up ok quick long:6 up up up up ok", "6",
+	  "screen=channel writes=0", 1, false },
+#if CONFIG_ZONE_EDIT
+	{ "Quick layouts: Copy to Memory long OK saves and opens Zones",
+	  "ok 4 up ok quick long:6 up up up up ok 6", "long:ok",
+	  "screen=chzones writes=1 toast=Saved_as_channel_41", 1, true },
+	{ "Quick layouts: Copy to Memory Save row opens Zones too",
+	  "ok 4 up ok quick long:6 up up up up ok 6 up", "ok",
+	  "screen=chzones writes=1 toast=Saved_as_channel_41", 1, true },
+	{ "Quick layouts: Done from Zones goes Home and keeps the saved memory",
+	  "ok 4 up ok quick long:6 up up up up ok 6", "long:ok back",
+	  "screen=home vfo=1 writes=1", 2, true },
+	{ "Quick layouts: Done after placing the new memory returns Home",
+	  "ok 4 up ok quick long:6 up up up up ok 6 long:ok", "ok back",
+	  "screen=home vfo=1 writes=2", 2, true },
+#else
+	{ "Quick layouts: Copy to Memory saves as a new channel",
+	  "ok 4 up ok quick long:6 up up up up ok 6", "long:ok",
+	  "screen=channel writes=1 toast=Saved_as_channel_41", 1, true },
+#endif
+#if CONFIG_VFO_DMR
+	{ "Quick layouts: Copy to Memory is available in DMR VFO",
+	  "ok 4 up ok quick 4 long:6 up up up up ok", "6",
+	  "screen=channel writes=0", 1, false },
+#endif
+#endif
 	{ "Quick layouts: hold and cancel", "down quick", "long:6 back",
 	  "screen=quick vox=0 split=0", 2, false },
 	{ "Quick layouts: assign Talkaround with VOX available", "down quick long:6 up up up up ok",
@@ -1292,13 +1333,16 @@ static const flow_t flows[] = {
 	{ "26 delete a zone ahead of the zone in use: the radio follows", "ok 4 down down ok",
 	  "ok 4 up ctx up ok " ZO_DELETE_KEY " down ok", "screen=zones count=4 zone=1 writes=1 toast=Deleted_Simplex", 9, true },
 	// The channel editor's Zones row: every zone, OK puts the channel in or takes it out
-	{ "26 channel editor: Zones opens every zone", "ok 5 ok up up up up", "ok", "screen=chzones count=3 shows=In", 1,
+	{ "26 channel editor: Zones opens every zone", "ok 5 ok up up up up" CE_DELETE_UP, "ok", "screen=chzones count=3 shows=In", 1,
 	  false },
-	{ "26 channel editor: Zones adds it to a zone", "", "ok 5 ok up up up up ok down ok",
-	  "screen=chzones writes=1 toast=Added_to_Simplex", 10, true },
-	{ "26 channel editor: Zones takes it out of one", "ok 5 ok up up up up ok", "ok",
+	{ "26 channel editor: full zone refuses additions",
+	  "zonesize:1,80 ok 5 ok up up up up" CE_DELETE_UP " ok down", "ok",
+	  "screen=chzones writes=0 toast=Zone_full", 1, false },
+	{ "26 channel editor: Zones adds it to a zone", "", "ok 5 ok up up up up" CE_DELETE_UP " ok down ok",
+	  "screen=chzones writes=1 toast=Added_to_Simplex", 10 + CONFIG_ZONE_EDIT, true },
+	{ "26 channel editor: Zones takes it out of one", "ok 5 ok up up up up" CE_DELETE_UP " ok", "ok",
 	  "screen=chzones writes=1 toast=Removed_from_Local_repeaters", 1, true },
-	{ "26 channel editor: back on the Zones row", "ok 5 ok up up up up ok down ok", "back", "screen=channel focus=Zones",
+	{ "26 channel editor: back on the Zones row", "ok 5 ok up up up up" CE_DELETE_UP " ok down ok", "back", "screen=channel focus=Zones",
 	  1, false },
 	// Zones > Create New Zone (the last row): named, written empty, then focused on Zones; OK opens it
 	{ "26 new zone: the last row of Zones", "ok 4", "down down down", "screen=zones focus=Create_New_Zone", 3, false },

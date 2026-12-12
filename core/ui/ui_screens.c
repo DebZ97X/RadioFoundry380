@@ -654,18 +654,22 @@ static int overlay_top(int y)
 	return y;
 }
 
-// Split a hint into the Back group (it starts with the Back key's name, "Back" or its translation) and the rest,
-// joined by two spaces
+// Split a hint into the right-hand Back key group ("Back", "Back keeps", or "Done")
+// and the remaining groups, joined by two spaces.
 static void hint_split(const char *text, char *left, size_t lcap, char *right, size_t rcap)
 {
 	size_t ln = 0, rn = 0;
 	const char *back = TR(HINT_BACK, "Back");
 	size_t bn = strlen(back);
+	const char *done = TR(HINT_DONE, "Done");
+	size_t dn = strlen(done);
 	right[0] = 0;
 	for (const char *g = text; *g;) {
 		const char *end = strstr(g, "  ");
 		size_t n = end != NULL ? (size_t)(end - g) : strlen(g);
-		if (rn == 0 && n >= bn && strncmp(g, back, bn) == 0 && n < rcap) {
+		bool back_group = n >= bn && strncmp(g, back, bn) == 0;
+		bool done_group = n == dn && memcmp(g, done, dn) == 0;
+		if (rn == 0 && n < rcap && (back_group || done_group)) {
 			memcpy(right, g, n);
 			right[n] = 0;
 			rn = n;
@@ -737,7 +741,7 @@ static const char *key_names(const char *text, char *out, size_t cap, bool hint)
 }
 
 // The hint row. Hints are groups separated by two spaces ("OK open  # more  Back"); the group for the Back key
-// ("Back", "Back keeps", ...) is pinned to the right edge, under the key, and the others run from the left. A hint may
+// ("Back", "Back keeps", "Done", ...) is pinned to the right edge, under the key, and the others run from the left. A hint may
 // hold text alternates (font.h): the longest form that fits is used. A toast is centered; one too long for the row
 // takes a second line above it, so it is never shortened
 void ui_draw_hint(const char *text, bool toast)
@@ -3781,6 +3785,7 @@ bool ui_quick_assignable(uint8_t kind, const radio_view_t *v)
 	case QT_SCAN: return feat(UI_FEAT_SCAN);
 	case QT_MODE: return v->vfo && CONFIG_VFO_FM && CONFIG_VFO_DMR && feat(UI_FEAT_MODE);
 	case QT_TO_VFO: return !v->vfo && (fm ? CONFIG_VFO_FM : CONFIG_VFO_DMR);
+	case QT_TO_MEMORY: return v->vfo && CONFIG_CHANNEL_EDIT;
 	case QT_SPLIT: return v->vfo && (fm ? CONFIG_VFO_FM : CONFIG_VFO_DMR);
 	case QT_SQUELCH:
 	case QT_BANDWIDTH:
@@ -3828,6 +3833,8 @@ const char *ui_quick_name(uint8_t kind)
 			TEXT_ALT_NEXT "To VFO" TEXT_ALT_CLOSE),
 		[QT_SPLIT] = TRN(QUICK_LABEL_TX_FREQ, TEXT_ALT_OPEN "TX freq" TEXT_ALT_NEXT "TXFreq" TEXT_ALT_CLOSE),
 		[QT_EMPTY] = TRN(QUICK_LABEL_EMPTY, "Empty"),
+		[QT_TO_MEMORY] = TRN(QUICK_LABEL_COPY_TO_MEMORY, TEXT_ALT_OPEN "Copy to Memory"
+			TEXT_ALT_NEXT "To Mem" TEXT_ALT_CLOSE),
 	};
 
 	return tr(names[kind]);
@@ -3888,9 +3895,10 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 		// Only in the VFO (a channel's tile 4 is QT_TO_VFO), in a build with both VFO kinds; it keeps the mode like
 		// its other settings
 		return feat(UI_FEAT_MODE) && v->vfo && CONFIG_VFO_FM && CONFIG_VFO_DMR;
+	case QT_TO_MEMORY:
 	case QT_TO_VFO:
 		sb_str(&b, TR(QUICK_VALUE_COPY, "Copy"));
-		return CONFIG_VFO_FM || CONFIG_VFO_DMR;	// a channel the VFO can't hold is refused on the press, with the reason
+		return kind == QT_TO_MEMORY ? v->vfo && CONFIG_CHANNEL_EDIT : CONFIG_VFO_FM || CONFIG_VFO_DMR;	// a channel the VFO can't hold is refused on the press, with the reason
 	case QT_SPLIT:
 		if (editing && s->entry_len > 0) {
 			sb_str(&b, "TX");	// the typed frequency is too wide for a tile: the hint row has it whole

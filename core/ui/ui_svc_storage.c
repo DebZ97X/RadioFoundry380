@@ -1441,6 +1441,28 @@ static void zone_drop(void)
 	zq_tail = zq_head;
 }
 
+static void delete_memory_job(void *ctx)
+{
+	(void)ctx;
+	storage_lock();
+	bool ok = codeplug_serial() == job.id && zone_edit_delete_channel(job.channel) == ZONE_EDIT_OK;
+	storage_unlock();
+	if (!ok)
+		save_failed(TRN(STORE_ERR_DELETE_MEMORY, "Couldn't finish deleting memory"));
+}
+
+bool ui_svc_delete_memory(uint16_t number)
+{
+	// Deleting a memory must never offer to erase a foreign codeplug.
+	if (number == 0 || job_busy() || ui_svc_zone_pending() ||
+	    codeplug_foreign() || codeplug_source() != CODEPLUG_OPENFW)
+		return false;
+
+	job.channel = number;
+	job.id = codeplug_serial();	// a replacement codeplug may reuse this number before the job runs
+	return storage_job_post(delete_memory_job, NULL);
+}
+
 bool ui_svc_zone_edit(const zone_op_t *op)
 {
 	if ((uint8_t)(zq_head - zq_tail) >= ZONE_QUEUE) {

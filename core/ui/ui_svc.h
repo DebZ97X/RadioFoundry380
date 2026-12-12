@@ -127,6 +127,7 @@ bool ui_svc_write_contact(uint16_t index, const contact_t *c);
 // the queue is full, or no codeplug storage in this build. ui_svc_zone_poll (every UI tick) starts the job when
 // another write held it back; ui_svc_zone_pending: changes not yet written
 bool ui_svc_zone_edit(const zone_op_t *op);
+bool ui_svc_delete_memory(uint16_t number);
 void ui_svc_zone_poll(void);
 bool ui_svc_zone_pending(void);
 // Write the talk target into the channel (UI_TALK_PERMANENT): false if it isn't a stored contact or can't be written

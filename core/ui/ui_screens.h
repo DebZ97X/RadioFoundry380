@@ -153,6 +153,7 @@ enum {
 	QT_SPLIT,		// in the VFO, in place of QT_MONITOR (FM) / QT_PRIVACY (DMR): the TX frequency or offset
 	QT_TALKAROUND,		// FM tile 6 in builds without VOX
 	QT_EMPTY,
+	QT_TO_MEMORY,		// VFO: open the New from current channel editor
 	QT_COUNT		// persisted as kind + 1; append new actions before QT_COUNT
 };
 // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO

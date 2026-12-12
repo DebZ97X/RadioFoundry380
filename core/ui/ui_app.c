@@ -1508,6 +1508,11 @@ static void quick_activate(int tile)
 	case QT_TO_VFO:
 		copy_to_vfo();
 		break;
+#if CONFIG_CHANNEL_EDIT
+	case QT_TO_MEMORY:
+		ui_channel_new_from_current(true);
+		break;
+#endif
 	case QT_SPLIT:
 		entry_cancel();
 		ui_st.quick_edit = true;	// the hint row says what Up / Down and the digits do

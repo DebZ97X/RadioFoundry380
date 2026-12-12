@@ -54,6 +54,7 @@ WEAK bool ui_svc_write_contact(uint16_t index, const contact_t *c) { (void)index
 WEAK bool ui_svc_zone_edit(const zone_op_t *op) { (void)op; return false; }
 WEAK void ui_svc_zone_poll(void) { }
 WEAK bool ui_svc_zone_pending(void) { return false; }
+WEAK bool ui_svc_delete_memory(uint16_t number) { (void)number; return false; }
 WEAK bool ui_svc_save_talk_target(uint32_t id, bool private_call) { (void)id; (void)private_call; return false; }
 
 WEAK bool ui_svc_scan(bool on) { (void)on; return false; }

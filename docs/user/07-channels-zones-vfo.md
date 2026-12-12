@@ -165,6 +165,8 @@ without a TX contact, unless it is RX only. It says which. A DMR channel where t
 saves when it is RX only.
 
 **Save as new channel** stores the edited copy at the lowest free number and leaves the original as it was.
+For a stored memory, **Delete Memory** at the bottom of the editor asks for confirmation. It removes the memory
+from every stored zone before freeing its channel number. **Keep memory** or **Back** cancels.
 **Tune to this ch** tunes the channel and **Share channel to...** sends it to another radio ([Sharing a zone](#sharing-a-zone));
 save or discard your changes first.
 
@@ -193,6 +195,13 @@ name.
 quick-settings changes, or of the VFO, at the lowest free channel number. The name gets " 2" added (from the VFO, the
 frequency). Change what differs, then hold **OK** to save it. A new channel is in no zone yet: add it to one with **Add channel** in the
 zone's list ([Editing a zone](#editing-a-zone)), or use **Copy here** there to make the copy and add it in one step.
+
+In either VFO Quick layout, assign **Copy to Memory** (**To Mem**) to a tile to open this editor directly. The tile
+opens an unsaved copy. Select **Save** or hold **OK** to save it. If the zone editor is built in, the **Zones** list
+opens at the current zone. A zone shows **In** if it contains the channel, **x** if it is full, or **–** if it has
+room. Press **OK** to add or remove the new channel, or **Back** to finish without placing it.
+
+After **Copy to Memory**, **Red Back** in Zones is **Done** and returns to Home.
 
 ## Saving changes to a channel
 

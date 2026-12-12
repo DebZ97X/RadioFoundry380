@@ -1056,6 +1056,17 @@ bool codeplug_delete_zone(uint16_t index)
 
 bool codeplug_set_channel(uint16_t number, const channel_t *ch) { return ui_svc_write_channel(number, ch, 0); }
 // Only a channel the editor wrote (Copy here's rollback when its zone write fails)
+#if CONFIG_ZONE_EDIT
+bool ui_svc_delete_memory(uint16_t number)
+{
+	if (zone_edit_delete_channel(number) != ZONE_EDIT_OK)
+		return false;
+	sim_cp_serial++;
+	sim_rec.codeplug_writes++;
+	return true;
+}
+#endif
+
 bool codeplug_delete_channel(uint16_t number)
 {
 	for (uint8_t i = 0; i < n_edits; i++) {

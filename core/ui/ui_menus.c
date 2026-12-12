@@ -2445,6 +2445,8 @@ static const ui_scr_def_t message_text_screen = {
 #define CHLIST_NEW	(CONFIG_CHANNEL_EDIT ? 1u : 0u)
 #define CHLIST_NUM(raw)	((uint16_t)((raw) + 1u - CHLIST_NEW))
 #if CONFIG_CHANNEL_EDIT
+#define CHZ_DONE_HOME 0x8000u
+static bool ced_zones_after_save;	// Copy to Memory offers zone placement after saving
 static bool ced_from_current;		// the next push of the channel opens a copy of what the radio uses now
 #endif
 #if CONFIG_ZONE_EDIT
@@ -2588,18 +2590,26 @@ static bool chlist_tune(uint16_t num)
 	return false;
 }
 
+#if CONFIG_CHANNEL_EDIT
+void ui_channel_new_from_current(bool place_in_zones)
+{
+	uint16_t num = codeplug_free_channel();
+	if (num == 0) {
+		ui_toast(TR(TOAST_NO_FREE_CHANNEL, "No free channel"));
+		return;
+	}
+	ced_from_current = true;
+	ced_zones_after_save = place_in_zones;
+	ui_push(SCR_CHANNEL, num);
+}
+#endif
+
 static void chlist_select(uint16_t i, bool hold)
 {
 	(void)hold;
 #if CONFIG_CHANNEL_EDIT
 	if (ui_filter_raw(i) == 0) {
-		uint16_t num = codeplug_free_channel();
-		if (num == 0) {
-			ui_toast(TR(TOAST_NO_FREE_CHANNEL, "No free channel"));
-			return;
-		}
-		ced_from_current = true;
-		ui_push(SCR_CHANNEL, num);
+		ui_channel_new_from_current(false);
 		return;
 	}
 #endif
@@ -2629,7 +2639,7 @@ static const ui_scr_def_t chlist_screen = {
 
 enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RATE, CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
        CE_BURST, CE_AES, CE_CC, CE_TS, CE_CONTACT, CE_LIST, CE_ID, CE_DMO, CE_BEEP, CE_ALIAS1, CE_ALIAS2, CE_TOT, CE_SCAN, CE_ECO,
-       CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW, CE_COUNT, CE_NONE = 0xFF };
+       CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW, CE_DELETE, CE_COUNT, CE_NONE = 0xFF };
 
 static channel_t ced_ch;		// what the screen shows (the working copy when editing)
 static uint16_t ced_num;		// its number, 0 = no such channel
@@ -2960,9 +2970,12 @@ static void ced_build(void)
 		// without a radio keeps the row)
 		if (r == CE_BURST && (!CONFIG_FM_TX_TONES || (board.radio != NULL && board.radio->tx_tone == NULL)))
 			continue;
-		if ((r == CE_ZONES || r == CE_GO || r == CE_SHARE || r == CE_SAVE_NEW) && fresh)
+		if ((r == CE_ZONES || r == CE_GO || r == CE_SHARE || r == CE_SAVE_NEW || r == CE_DELETE) && fresh)
 			continue;
 		if (r == CE_SHARE && !CONFIG_ZONE_SHARE)
+			continue;
+		if (r == CE_DELETE && (!CONFIG_ZONE_EDIT || !edit || codeplug_source() != CODEPLUG_OPENFW ||
+		    codeplug_foreign()))
 			continue;
 		if ((r == CE_SAVE && !(changed || fresh)) || ((r == CE_SAVE || r == CE_SAVE_NEW) && !edit))
 			continue;
@@ -2976,6 +2989,7 @@ static void chinfo_enter(void)
 #if CONFIG_CHANNEL_EDIT
 	ced_edit = CE_NONE;
 	ced_new = ced_from_current;
+	ced_zones_after_save = ced_from_current && ced_zones_after_save;
 	ced_from_current = false;
 #if CONFIG_ZONE_EDIT
 	// Copy here: the channel in use with its temporary changes, as New from current; another one as stored
@@ -3154,7 +3168,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		TRN(CHAN_LABEL_TALKER_ALIAS_TS2, "Talker alias TS2"), TRN(CHAN_LABEL_TX_TIMEOUT, "TX time-out"),
 		TRN(WORD_SCAN, "Scan"), TRN(LABEL_BATTERY_SAVER, "Battery saver"), TRN(TITLE_ZONES, "Zones"),
 		TRN(CHAN_ROW_TUNE_TO, "Tune to this ch"), TRN(SHARE_ROW_CHANNEL_TO, GLYPH_SHARE " Share channel to..."),
-		TRN(ROW_SAVE, "Save"), TRN(CHAN_ROW_SAVE_AS_NEW, "Save as new channel") };
+		TRN(ROW_SAVE, "Save"), TRN(CHAN_ROW_SAVE_AS_NEW, "Save as new channel"),
+		TRN(CHAN_ROW_DELETE_MEMORY, "Delete Memory") };
 	const channel_t *ch = &ced_ch;
 	if (i >= ced_n)
 		return;
@@ -3443,6 +3458,17 @@ static void ced_save(bool as_new)
 		TR(CHAN_TOAST_SAVED, "Saved channel "));
 	sb_u32(&b, num, 1);
 	ced_new = false;
+#if CONFIG_ZONE_EDIT
+	if (ced_zones_after_save) {
+		uint16_t zone = ui_view()->zone_index;
+		ced_zones_after_save = false;
+		ui_push(SCR_CHZONES, num | CHZ_DONE_HOME);
+		if (zone < codeplug_zone_count()) {
+			ui_frame()->focus = zone;
+			ui_focus_changed();
+		}
+	}
+#endif
 	ui_toast(msg);
 }
 
@@ -3834,6 +3860,9 @@ static void chinfo_select(uint16_t i, bool hold)
 		break;
 	case CE_SAVE: ced_save(false); break;
 	case CE_SAVE_NEW: ced_save(true); break;
+#if CONFIG_ZONE_EDIT
+	case CE_DELETE: ui_push(SCR_CHDELETE, ced_num); break;
+#endif
 	default: break;
 	}
 	ui_dirty();
@@ -4245,7 +4274,7 @@ static void zchan_select(uint16_t i, bool hold)
 		uint16_t free = codeplug_free_channel();
 		if (free == 0) {
 			ui_toast(TR(TOAST_NO_FREE_CHANNEL, "No free channel"));
-		} else if (ze_z.count >= codeplug_zone_capacity()) {
+		} else if (ze_z.count >= zone_edit_capacity()) {
 			ui_toast(TR(ZONE_TOAST_FULL, "Zone full"));
 		} else {
 			ced_copy_of = num;
@@ -4323,7 +4352,7 @@ static void zpick_select(uint16_t i, bool hold)
 	(void)hold;
 	uint16_t num = (uint16_t)(ui_filter_raw(i) + 1u);
 	const radio_view_t *v = ui_view();
-	if (ze_z.count >= codeplug_zone_capacity()) {
+	if (ze_z.count >= zone_edit_capacity()) {
 		ui_toast(TR(ZONE_TOAST_FULL, "Zone full"));
 		return;
 	}
@@ -4350,11 +4379,16 @@ static const ui_scr_def_t zpick_screen = {
 };
 
 // --- The channel editor's Zones: every zone, and whether the channel is in it; OK puts it in or takes it out ---
+static uint16_t chz_channel(void)
+{
+	return (uint16_t)(ui_frame()->arg & ~CHZ_DONE_HOME);
+}
+
 static int chz_pos(uint16_t zi)
 {
 	if (!codeplug_zone(zi, &chz_z))
 		return -2;
-	return zone_list_find(&chz_z, ui_frame()->arg);
+	return zone_list_find(&chz_z, chz_channel());
 }
 
 static uint16_t chz_count(void) { return codeplug_zone_count(); }
@@ -4365,7 +4399,8 @@ static void chz_item(uint16_t i, ui_item_t *it)
 	if (at == -2)
 		return;
 	strcpy(it->label, chz_z.name);
-	str_copy(it->value, sizeof it->value, at >= 0 ? TR(ZONE_VALUE_IN, "In") : "-");
+	const char *value = at >= 0 ? TR(ZONE_VALUE_IN, "In") : chz_z.count >= zone_edit_capacity() ? "x" : "-";
+	str_copy(it->value, sizeof it->value, value);
 }
 
 static void chz_select(uint16_t i, bool hold)
@@ -4374,24 +4409,80 @@ static void chz_select(uint16_t i, bool hold)
 	int at = chz_pos(i);
 	if (at == -2)
 		return;
-	if (at < 0 && chz_z.count >= codeplug_zone_capacity()) {
+	if (at < 0 && chz_z.count >= zone_edit_capacity()) {
 		ui_toast("Zone full");
 		return;
 	}
 	// The zone screens' op, for this zone (ze_zone stays the open zone's: this editor may sit on its list)
 	zone_op_t *op = ze_op_new(at >= 0 ? ZONE_OP_REMOVE : ZONE_OP_INSERT, at >= 0 ? (uint16_t)at : chz_z.count);
 	op->zone = i;
-	op->channel = ui_frame()->arg;
+	op->channel = chz_channel();
 	if (ze_post())
 		ze_toast(at >= 0 ? TR(ZONE_TOAST_REMOVED_FROM, "Removed from ") : TR(ZONE_TOAST_ADDED_TO, "Added to "),
 			chz_z.name);
 }
 
+static bool chz_key(const input_event_t *ev)
+{
+	if ((ui_frame()->arg & CHZ_DONE_HOME) && ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS) {
+		ui_go_home();
+		return true;
+	}
+	return false;
+}
+
+static const char *chz_hint(void)
+{
+	return (ui_frame()->arg & CHZ_DONE_HOME) ? TR(ZONE_HINT_IN_ZONES_DONE, "OK in/out  Done") :
+		tr(TRX(ZONE_HINT_IN_ZONES, "OK in/out  Back"));
+}
+
 static const ui_scr_def_t chz_screen = {
-	.name = "chzones", .flags = SF_LIST, .prefix = TRX(ZONE_TITLE_IN_ZONES, "In Zones"),
-	.hint = TRX(ZONE_HINT_IN_ZONES, "OK in/out  Back"),
+	.name = "chzones", .flags = SF_LIST | SF_HINT_FN, .prefix = TRX(ZONE_TITLE_IN_ZONES, "In Zones"),
+	.hint_fn = chz_hint, .key = chz_key,
 	.empty = TRN(ZONE_EMPTY_NO_ZONES, "No zones"),
 	.count = chz_count, .item = chz_item, .select = chz_select,
+};
+
+static uint16_t chdelete_count(void) { return 2; }
+
+static const char *chdelete_title(void)
+{
+	static char title[32];
+	sbuf_t b;
+	sb_init(&b, title, sizeof title);
+	sb_str(&b, TR(CHAN_ASK_DELETE_MEMORY, "Delete channel"));
+	sb_chr(&b, ' ');
+	sb_u32(&b, ui_frame()->arg, 1);
+	sb_chr(&b, '?');
+	return title;
+}
+
+static void chdelete_item(uint16_t i, ui_item_t *it)
+{
+	str_copy(it->label, sizeof it->label, i == 0 ? TR(CHAN_KEEP_MEMORY, "Keep memory") :
+		TR(CHAN_CONFIRM_DELETE_MEMORY, "Yes, delete"));
+	if (i != 0)
+		it->flags |= UI_ITEM_WARN;
+}
+
+static void chdelete_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	if (i == 0) {
+		ui_pop();
+	} else if (ui_svc_delete_memory(ui_frame()->arg)) {
+		ui_pop();
+		ui_pop();
+	} else {
+		ui_toast(TR(TOAST_CANT_SAVE_NOW, "Couldn't save now: try again"));
+	}
+}
+
+static const ui_scr_def_t chdelete_screen = {
+	.name = "chdelete", .flags = SF_LIST, .title = chdelete_title,
+	.hint = TRN(HINT_OK_CHOOSE_BACK_CANCELS, "OK choose  Back cancel"),
+	.count = chdelete_count, .item = chdelete_item, .select = chdelete_select,
 };
 
 // --- Zone options ---
@@ -8426,7 +8517,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #endif
 #if CONFIG_ZONE_EDIT
 	[SCR_ZCHANNEL] = &zchan_screen, [SCR_ZPICK] = &zpick_screen, [SCR_ZONEEDIT] = &zopt_screen,
-	[SCR_ZONEDEL] = &zdel_screen, [SCR_CHZONES] = &chz_screen,
+	[SCR_ZONEDEL] = &zdel_screen, [SCR_CHZONES] = &chz_screen, [SCR_CHDELETE] = &chdelete_screen,
 #endif
 #if CONFIG_DMR
 	[SCR_CHPICK] = &chpick_screen,

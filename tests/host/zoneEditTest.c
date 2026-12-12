@@ -232,17 +232,29 @@ static void test_full(void)
 	zone_t z;
 	memset(&z, 0, sizeof(z));
 	strcpy(z.name, "Full");
-	for (uint16_t n = 1; n <= CODEPLUG_ZONE_MAX; n++) {
+	uint16_t cap = zone_edit_capacity();
+#ifdef RFOUNDRY_ZONE_EDIT_LIMIT
+	CHECK(cap == RFOUNDRY_ZONE_EDIT_LIMIT);
+#endif
+	for (uint16_t n = 1; n <= cap; n++) {
 		CHECK(codeplug_set_channel(n, &c));
 		z.channels[z.count++] = n;
 	}
 	CHECK(zone_edit_create(&z, NULL) == ZONE_EDIT_OK);
 	uint16_t full = (uint16_t)(codeplug_zone_count() - 1u);
-	CHECK(codeplug_zone(full, &z) && z.count == CODEPLUG_ZONE_MAX);
+	CHECK(codeplug_zone(full, &z) && z.count == cap);
 	CHECK(codeplug_set_channel(100, &c));
 	CHECK(zone_edit_insert(full, 0, 100) == ZONE_EDIT_FULL);
 	uint16_t n = codeplug_free_channel();
 	CHECK(zone_edit_add_new(full, 0, n, &c) == ZONE_EDIT_FULL && !codeplug_channel(n, &c));
+	if (cap < codeplug_zone_capacity()) {
+		// A larger zone from the CPS can still be read and trimmed on the radio.
+		z.channels[z.count++] = 100;
+		CHECK(codeplug_set_zone(full, &z));
+		CHECK(codeplug_zone(full, &z) && z.count == cap + 1);
+		CHECK(zone_edit_remove(full, cap) == ZONE_EDIT_OK);
+		CHECK(codeplug_zone(full, &z) && z.count == cap);
+	}
 	// The zone limit
 	uint16_t made = codeplug_zone_count();
 	z = zone_of("Z", (const uint16_t[]){ 1 }, 1);
@@ -543,6 +555,31 @@ static void test_add_copy_tag(void)
 	CHECK(codeplug_channel(op.channel, &back) && back.kind == CODEPLUG_KIND_NONE && back.rx_only);
 }
 
+static void test_delete_memory(void)
+{
+	fresh();
+	channel_t a = make("Delete me", 146520000);
+	channel_t b = make("Keep me", 146550000);
+	CHECK(codeplug_set_channel(1, &a));
+	CHECK(codeplug_set_channel(2, &b));
+	zone_t z = zone_of("First", (const uint16_t[]){ 1, 2 }, 2);
+	CHECK(codeplug_set_zone(0, &z));
+	z = zone_of("Second", (const uint16_t[]){ 1 }, 1);
+	CHECK(codeplug_set_zone(1, &z));
+	CHECK(zone_edit_delete_channel(1) == ZONE_EDIT_OK);
+	boot_again();
+	CHECK(!codeplug_channel(1, &a) && codeplug_free_channel() == 1);
+	CHECK(holds(0, (const uint16_t[]){ 2 }, 1) && holds(1, NULL, 0));
+	CHECK(codeplug_set_channel(1, &b));
+	CHECK(holds(0, (const uint16_t[]){ 2 }, 1) && holds(1, NULL, 0));
+
+	fresh();
+	CHECK(codeplug_set_channel(1, &a));
+	CHECK(!codeplug_zones_stored());
+	CHECK(zone_edit_delete_channel(1) == ZONE_EDIT_OK);
+	CHECK(!codeplug_zones_stored() && !codeplug_channel(1, &a));
+}
+
 int main(void)
 {
 	test_list();
@@ -554,6 +591,7 @@ int main(void)
 	test_refusals();
 	test_power_cut();
 	test_add_copy_tag();
+	test_delete_memory();
 	if (failures) {
 		printf("zoneEditTest: %d failures\n", failures);
 		return 1;

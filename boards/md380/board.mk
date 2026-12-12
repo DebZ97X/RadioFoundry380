@@ -21,6 +21,7 @@ BOARD_DIRS := boards/md380 platform/stm32f4/hrc platform/stm32f4/spi_flash platf
 # RGB565 default. A screen has at most 16 colors (core/ui/gfx.h); with CONFIG_FONT_AA the edge grays compete for them
 # The channel knob is a 16-position switch read as a position (input_md380.c, hal_input_t.position)
 BOARD_CHANNEL_SWITCH := y
+MCU_DEFS   += -DRFOUNDRY_ZONE_EDIT_LIMIT=16
 MCU_DEFS   += -DGFX_INDEXED=1 -DGFX_FB_BYTES=10240u -DGFX_MAX_ROWS=128u
 # Scan timing measured on the SDR bench (ER #356), BAND=uhf: FM speech, CTCSS and DMR calls at
 # squelch 5, the least value catching every call plus a margin. The dwell is set by CTCSS (105 ms to catch calls on the
