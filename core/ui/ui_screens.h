@@ -154,8 +154,14 @@ enum {
 	QT_TALKAROUND,		// FM tile 6 in builds without VOX
 	QT_EMPTY,
 	QT_TO_MEMORY,		// VFO: open the New from current channel editor
+	QT_SWEEP,		// zone or VFO scan, independent of Dual watch
 	QT_COUNT		// persisted as kind + 1; append new actions before QT_COUNT
 };
+static inline bool ui_quick_is_scan(uint8_t kind)
+{
+	return kind == QT_SWEEP || (!CONFIG_DUAL_WATCH && kind == QT_SCAN);
+}
+
 // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
 uint8_t ui_quick_kind(int pos, const radio_view_t *v);
 #if CONFIG_UI_SETTINGS

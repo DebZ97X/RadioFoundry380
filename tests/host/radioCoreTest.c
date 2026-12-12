@@ -6869,6 +6869,36 @@ static void test_channel_selector(void)
 	knob_pos = -1;
 }
 
+static void test_vfo_scan_last_hit(void)
+{
+	setup_codeplug();
+	start();
+	req(RREQ_VFO, 1);
+	radio_settings_t settings = sm.set;
+	settings.scan_stop_mode = RADIO_SCAN_STOP_LAST_HIT;
+	radio_sm_set_settings(&sm, &settings, now);
+	req(RREQ_SCAN, RSCAN_VFO);
+	poll_for(100);
+	uint32_t hit = sm.view.ch.rx_hz;
+	rx_signal(1, true);
+	poll_for(100);
+	CHECK(sm.view.scan_phase == SCAN_PH_HOLD);
+	rx_signal(120, false);
+	for (unsigned i = 0; i < 1000 && sm.view.ch.rx_hz == hit; i++)
+		poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.scan == SCAN_VFO && sm.view.ch.rx_hz != hit);
+	req(RREQ_SCAN, RSCAN_STOP);
+	CHECK(sm.view.scan == 0 && sm.view.ch.rx_hz == hit);
+
+	// A fresh sweep with no hit stops at the frequency it has reached.
+	req(RREQ_SCAN, RSCAN_VFO);
+	poll_for(500);
+	uint32_t current = sm.view.ch.rx_hz;
+	CHECK(current != hit && sm.view.scan == SCAN_VFO);
+	req(RREQ_SCAN, RSCAN_STOP);
+	CHECK(sm.view.scan == 0 && sm.view.ch.rx_hz == current);
+}
+
 static void test_error_paths(void)
 {
 	// The squelch threshold's ends
@@ -12984,6 +13014,7 @@ int main(void)
 	test_side_keys();
 	test_rx_ext();
 	test_channel_selector();
+	test_vfo_scan_last_hit();
 	test_host_zone_position_hold();
 	test_error_paths();
 	test_ptt_line_stuck();

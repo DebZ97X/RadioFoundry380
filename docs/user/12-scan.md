@@ -10,6 +10,12 @@ Which radios have scan and dual watch verified is in the [Radio reference](23-ra
 |---|---|
 | **OK**, **6** (Tools), **1** (Scan) | **Back** on Home |
 | A side key set to **Scan** (Settings > Keys) | The same key again |
+| An assigned **Scan** Quick tile | The same tile again |
+
+Hold a Quick tile's number and choose **Scan** to assign it to the current layout. With that tile selected,
+press **#** to open **Scan Stop**. Choose **Scan Position** or **Last Hit**. In a memory layout on a radio
+with a physical channel-position selector, **Knob Position** is also available. The choice is shared with
+the Scan Stop setting. When **Knob Position** is selected, a VFO scan stops at the current frequency.
 
 On a channel the radio scans the current zone ("Scanning this zone"). In the VFO it sweeps the band the VFO frequency
 is in ("Scanning the band"). The status line shows SCAN, and the channel name changes as the scan moves.

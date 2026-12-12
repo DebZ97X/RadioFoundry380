@@ -3783,6 +3783,7 @@ bool ui_quick_assignable(uint8_t kind, const radio_view_t *v)
 	case QT_BRIGHTNESS:
 		return true;
 	case QT_SCAN: return feat(UI_FEAT_SCAN);
+	case QT_SWEEP: return CONFIG_SCAN && CONFIG_DUAL_WATCH && feat(UI_FEAT_SCAN);
 	case QT_MODE: return v->vfo && CONFIG_VFO_FM && CONFIG_VFO_DMR && feat(UI_FEAT_MODE);
 	case QT_TO_VFO: return !v->vfo && (fm ? CONFIG_VFO_FM : CONFIG_VFO_DMR);
 	case QT_TO_MEMORY: return v->vfo && CONFIG_CHANNEL_EDIT;
@@ -3822,6 +3823,7 @@ const char *ui_quick_name(uint8_t kind)
 #else
 		[QT_SCAN] = TRN(WORD_SCAN, "Scan"),
 #endif
+		[QT_SWEEP] = TRN(WORD_SCAN, "Scan"),
 		[QT_BANDWIDTH] = TRN(QUICK_LABEL_WIDTH, "Width"), [QT_BRIGHTNESS] = TRN(QUICK_LABEL_BRIGHT, "Bright"),
 		[QT_TIMESLOT] = TRN(QUICK_LABEL_TIMESLOT, TEXT_ALT_OPEN "Timeslot" TEXT_ALT_NEXT "Slot" TEXT_ALT_CLOSE),
 		[QT_CC] = TRN(QUICK_LABEL_COLOR, "Color"),
@@ -3917,6 +3919,9 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 			return false;
 		sb_str(&b, ui_split_word(v->split));
 		return true;
+	case QT_SWEEP:
+		sb_str(&b, s->scanning ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+		return CONFIG_SCAN && feat(UI_FEAT_SCAN);
 	case QT_SCAN:
 #if CONFIG_DUAL_WATCH
 		sb_str(&b, s->dual.on ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
@@ -4000,6 +4005,18 @@ static const char *quick_split_hint(const radio_view_t *v, const ui_state_t *s, 
 	return buf;
 }
 
+static const char *quick_scan_hint(const radio_view_t *v, const ui_state_t *s)
+{
+#if CONFIG_UI_SETTINGS && CONFIG_SCAN
+	if (!s->quick_edit && ui_quick_is_scan(ui_quick_kind(s->quick_focus, v)) && feat(UI_FEAT_SCAN))
+		return TR(QUICK_HINT_SCAN_STOP, "OK toggle  # Scan Stop");
+#else
+	(void)v;
+	(void)s;
+#endif
+	return NULL;
+}
+
 // 128x64: a numbered list with the same numbers (wireframe 128x64). The list and the tiles each have their own
 // frame, so the list's deep draw doesn't sit on the tiles' (the ui task's stack is tight)
 static void __attribute__((noinline)) draw_quick_list(const radio_view_t *v, const ui_state_t *s)
@@ -4007,6 +4024,8 @@ static void __attribute__((noinline)) draw_quick_list(const radio_view_t *v, con
 	static uint16_t top;
 	char hint[24];
 	const char *split_hint = quick_split_hint(v, s, hint, sizeof hint);
+	if (split_hint == NULL)
+		split_hint = quick_scan_hint(v, s);
 	quick_v = v;
 	quick_s = s;
 	quick_list_focus = s->quick_focus;
@@ -4024,6 +4043,8 @@ static void __attribute__((noinline)) draw_quick_tiles(const radio_view_t *v, co
 	const char *name = v->vfo ? "VFO" : v->ch.name;
 	char label[24];	// a tile's label, and the hint's text after the tiles (one buffer: the ui task's stack is tight)
 	const char *split_hint = quick_split_hint(v, s, label, sizeof label);
+	if (split_hint == NULL)
+		split_hint = quick_scan_hint(v, s);
 
 	gfx_clear(ui_col.bg);
 	// Title row keeps the state pill (P2)
@@ -4083,9 +4104,10 @@ static void __attribute__((noinline)) draw_quick_tiles(const radio_view_t *v, co
 	ui_draw_banner(s);
 	if (s->toast != NULL)
 		ui_draw_hint(s->toast, true);
-	else if (split_hint != NULL)
-		ui_draw_hint(quick_split_hint(v, s, label, sizeof label), false);	// the tiles used label
-	else if (h >= UI_TALL_PX)
+	else if (split_hint != NULL) {
+		const char *hint = quick_split_hint(v, s, label, sizeof label);	// the tiles used label
+		ui_draw_hint(hint != NULL ? hint : split_hint, false);
+	} else if (h >= UI_TALL_PX)
 		ui_draw_hint(TR(QUICK_HINT_ALL_SETTINGS, "0 All settings  Hold OK save"), false);
 }
 

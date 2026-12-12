@@ -5680,6 +5680,8 @@ static void scan_service(radio_sm_t *sm, const radio_status_t *st, uint32_t now_
 	}
 	if (sc->kind == SCAN_ZONE && sc->phase == SCAN_PH_HOLD)
 		sc->last_hit = sm->view.zone_pos + 1u;
+	else if (sc->kind == SCAN_VFO && sc->phase == SCAN_PH_HOLD)
+		sc->last_hit_hz = sm->view.ch.rx_hz;
 	switch (act) {
 	case SCAN_ACT_NEXT:
 		scan_step(sm, now_ms);
@@ -5708,16 +5710,21 @@ static void scan_stop_asked(radio_sm_t *sm, bool cancel, bool use_preference, ui
 		sm->dual_keep[0].valid = sm->dual_keep[1].valid = false;
 #endif
 	}
-	bool use = !cancel && use_preference && scan_on(&sm->scan) && sm->scan.kind == SCAN_ZONE &&
-		   board_channel_switch();
+	bool use = !cancel && use_preference && scan_on(&sm->scan) && sm->scan.kind == SCAN_ZONE;
+	uint32_t last_hit_hz = !cancel && use_preference && sm->scan.kind == SCAN_VFO &&
+		sm->set.scan_stop_mode == RADIO_SCAN_STOP_LAST_HIT ? sm->scan.last_hit_hz : 0;
 	uint16_t last_hit = sm->scan.last_hit;
 	scan_stop(sm, cancel, now_ms);
+	if (last_hit_hz != 0 && last_hit_hz != sm->view.ch.rx_hz) {
+		vfo_set_hz(sm, last_hit_hz);
+		tune(sm, now_ms);
+	}
 	if (use && sm->set.scan_stop_mode == RADIO_SCAN_STOP_LAST_HIT && last_hit != 0 &&
 	    last_hit - 1u != sm->view.zone_pos) {
 		scan_tune_pos(sm, (uint16_t)(last_hit - 1u), now_ms);
 	}
 #if RFOUNDRY_CHANNEL_SWITCH
-	if (use && sm->set.scan_stop_mode == RADIO_SCAN_STOP_KNOB) {
+	if (use && board_channel_switch() && sm->set.scan_stop_mode == RADIO_SCAN_STOP_KNOB) {
 		int8_t pos = board.input->position();
 		if (pos >= 0 && (uint16_t)pos != sm->view.zone_pos)
 			select_switch_position(sm, (uint16_t)pos, now_ms);

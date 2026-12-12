@@ -439,8 +439,10 @@ on it, so a turn during a transmission, in hotspot mode or before the codeplug i
 position without a programmed channel shows **Unprogrammed** on Home and inhibits receive and transmit. The knob
 is left alone until it moves or the zone changes. On boards with a position switch, **Settings > Talk & Listen > Scan Stop** defaults to **Scan Position**.
 **Knob Position** selects the physical slot on a manual zone scan stop. **Last Hit** selects the last
-channel that held the current zone scan, or stays on the current channel if there was no hit. The explicit **Stay here** scan
-action keeps the scanned channel with any setting. A host's zone and channel request ([tcp-services.md](tcp-services.md) 8) holds too: the
+channel or VFO frequency that held the current scan. With no hit, the radio stays at the current scan position.
+The assignable **Scan** Quick tile toggles zone or VFO scanning. With the tile focused, **Context** opens a picker
+for the shared Scan Stop preference. It offers **Knob Position** only in memory mode on boards with a position switch.
+The explicit **Stay here** scan action keeps the scanned channel with any setting. A host's zone and channel request ([tcp-services.md](tcp-services.md) 8) holds too: the
 radio stays on the host's choice, in that zone, until the knob moves. Its position is `input.switch_pos` in the debug
 link view
 (-1: no switch, or not settled). A radio's hardware page says which kind of knob it has.

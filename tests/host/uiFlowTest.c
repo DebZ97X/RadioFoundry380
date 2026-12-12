@@ -861,6 +861,18 @@ static const flow_t flows[] = {
 	{ "21 Quick Talkaround on simplex", "dlmode:fm", "quick 6", "split=0 toast=Not_used_here", 2, false },
 #endif
 #if CONFIG_UI_SETTINGS
+#if CONFIG_SCAN && CONFIG_DUAL_WATCH
+	{ "Quick layouts: assigned Scan toggles zone scan", "quick long:6 down ok",
+	  "6", "screen=quick scanning=1", 1, false },
+	{ "Quick layouts: pressing Scan again stops it", "quick long:6 down ok 6",
+	  "6", "screen=quick scanning=0 toast=Scan_stopped", 1, false },
+	{ "Quick layouts: context opens Scan Stop while scanning", "quick long:6 down ok 6",
+	  "ctx", "screen=quick-scan-stop scanning=1", 1, false },
+#if CONFIG_VFO_FM
+	{ "Quick layouts: VFO Scan Stop offers and saves Last Hit", "ok 4 up ok quick long:6 down ok",
+	  "ctx down expect:focus=Last_Hit ok ctx", "screen=quick-scan-stop vfo=1 focus=Last_Hit", 4, false },
+#endif
+#endif
 #if CONFIG_CHANNEL_EDIT && CONFIG_VFO_FM
 	{ "Quick layouts: Copy to Memory opens an unsaved VFO copy",
 	  "ok 4 up ok quick long:6 up up up up ok", "6",

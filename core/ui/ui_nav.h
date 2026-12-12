@@ -51,6 +51,9 @@ typedef enum {
 #endif
 #if CONFIG_UI_SETTINGS
 	SCR_QUICK_PICK,
+#if CONFIG_SCAN
+	SCR_QUICK_SCAN_STOP,
+#endif
 #endif
 #if CONFIG_ZONE_EDIT
 	SCR_CHDELETE,
