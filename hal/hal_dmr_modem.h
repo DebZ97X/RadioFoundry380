@@ -69,9 +69,9 @@ typedef struct {
 	uint8_t len;		// payload bytes: 27 voice, 12 rate 1/2 (LC/CSBK/header 9+3 CRC), 18 rate 3/4, 24 rate 1
 	uint8_t payload[DMR_PAYLOAD_MAX];
 	uint8_t lc[9];		// full LC without CRC
-	bool emb_valid;		// raw middle field sampled during a locked-slot handoff
+#ifdef BOARD_DMR_COLD_ACQ
+	bool emb_valid;		// raw middle field sampled during cold acquisition
 	uint8_t emb[6];
-#if CONFIG_DMR_COLD_ACQ
 	bool cold_probe_emb;	// raw middle field came from the cold-acquisition probe
 #endif
 } dmr_burst_t;
@@ -94,7 +94,6 @@ typedef enum {
 	// A reverse channel heard between our bursts (ETSI TS 102 361-1 5.1.5): arg = the 11 RC info bits, CRC unchecked
 	// (dmrFecRcInfoDecode); flags DMR_RC_EMBEDDED when it was in place of a voice burst F's LC fragment. Optional
 	DMR_EV_RC,
-	DMR_EV_RX_FILTER_RESTART,	// receiver restarted after opening or restoring the color-code filter
 } dmr_event_kind_t;
 
 // DMR_EV_SLOT_TICK flags: the AT bit of the last CACH that named this slot (ETSI TS 102 361-1 9.3.5, the inbound
@@ -192,6 +191,10 @@ typedef struct {
 	void (*configure)(const dmr_config_t *cfg);
 	void (*rx_restart)(void);
 	void (*rx_lock_slot)(int8_t ts);	// 1, 2, or 0 for both
+	// Optional (NULL: nothing to do). A receive change (slot, own ID, key, digital monitor off with a call on the
+	// other slot...) or a fade ended the stack's call, or made what it was given moot: a modem that gives a call's LC
+	// once looks for the next call's afresh, so a call still on the air is reported again with its LC
+	void (*rx_call_ended)(void);
 	bool (*tx_begin)(dmr_timing_t timing, int8_t ts, dmr_access_t access);
 	// Queue one burst for our next free slot; false if the queue is full (depth >= 8)
 	bool (*tx_queue)(const dmr_tx_burst_t *b);
