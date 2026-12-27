@@ -473,6 +473,7 @@ points at, and again after a zone change (a new zone starts on its first channel
 on it, so a turn during a transmission, in hotspot mode or before the codeplug is loaded takes effect afterward; a
 position without a programmed channel shows **Unprogrammed** on Home and inhibits receive and transmit. The knob
 is left alone until it moves or the zone changes. On boards with a position switch, **Settings > Talk & Listen > Scan Stop** defaults to **Scan Position**.
+Manual zone selection starts on the first programmed channel until the knob moves. Power-on still follows the physical slot.
 **Knob Position** selects the physical slot on a manual zone scan stop. **Last Hit** selects the last
 channel or VFO frequency that held the current scan. With no hit, the radio stays at the current scan position.
 The assignable **Scan** Quick tile toggles zone or VFO scanning. With the tile focused, **Context** opens a picker
