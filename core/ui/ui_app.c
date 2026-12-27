@@ -1542,7 +1542,7 @@ static void quick_close_editor(void)
 		ui_toast(TR(WHY_COLOR_CODE_NOT_IN_BUILD, "Color code: not in this build"));
 #ifdef MD380_FIXED_QUICK
 	if (quick_air_kind(kind) && ui_st.quick_edit) {
-		if (!view->vfo || !ui_svc_quick_air(view->ch.mode, kind - QT_AIR_RX_GROUP, &ui_st.air_quick_edit, true)) {
+		if (!ui_svc_quick_air(view, kind - QT_AIR_RX_GROUP, &ui_st.air_quick_edit, true)) {
 			ui_toast(TR(QUICK_AIR_INVALID, "Invalid value"));
 			return;
 		}
@@ -1668,8 +1668,7 @@ static void quick_activate(int tile)
 	case QT_AIR_TX_CODE:
 	case QT_AIR_TX_GROUP:
 		entry_cancel();
-		ui_st.quick_edit = view->vfo &&
-			ui_svc_quick_air(view->ch.mode, kind - QT_AIR_RX_GROUP, &ui_st.air_quick_edit, false);
+		ui_st.quick_edit = ui_svc_quick_air(view, kind - QT_AIR_RX_GROUP, &ui_st.air_quick_edit, false);
 		if (ui_st.quick_edit)
 			ui_toast(TR(QUICK_AIR_ENTRY, "Enter decimal  OK sets"));
 		break;

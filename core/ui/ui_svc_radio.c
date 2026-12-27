@@ -670,8 +670,38 @@ void ui_svc_apply(uint8_t id, int32_t value)
 }
 
 #ifdef MD380_FIXED_QUICK
-bool ui_svc_quick_air(uint8_t mode, uint8_t field, uint16_t *value, bool write)
+bool ui_svc_quick_air(const radio_view_t *v, uint8_t field, uint16_t *value, bool write)
 {
+	uint8_t mode = v->ch.mode;
+	if (field > UI_AIR_TX_GROUP)
+		return false;
+	if (!v->vfo) {
+		if (v->channel_number == 0 || (write && v->state == RS_TX))
+			return false;
+#if CONFIG_P25
+		if (mode == RADIO_MODE_P25 && v->ch.kind == CODEPLUG_KIND_P25 && (v->p25.flags & RADIO_P25_ON) != 0) {
+			const uint16_t fields[] = { v->p25.rx_tgid, v->p25.rx_nac, v->p25.tx_nac,
+						    v->p25.flags & RADIO_P25_TALK_UNIT ? 0 : (uint16_t)v->p25.talk };
+			if (!write) {
+				*value = fields[field];
+				return true;
+			}
+		} else
+#endif
+#if CONFIG_NXDN
+		if (mode == RADIO_MODE_NXDN && v->ch.kind == CODEPLUG_KIND_NXDN && (v->nxdn.flags & RADIO_NXDN_ON) != 0) {
+			const uint16_t fields[] = { v->nxdn.rx_gid, v->nxdn.rx_ran, v->nxdn.tx_ran,
+						    v->nxdn.flags & RADIO_NXDN_TALK_UNIT ? 0 : v->nxdn.talk };
+			if (!write) {
+				*value = fields[field];
+				return true;
+			}
+		} else
+#endif
+		{
+			return false;
+		}
+	}
 #if CONFIG_P25
 	if (mode == RADIO_MODE_P25) {
 		radio_p25_settings_t s;
@@ -698,7 +728,9 @@ bool ui_svc_quick_air(uint8_t mode, uint8_t field, uint16_t *value, bool write)
 			break;
 		default: return false;
 		}
-		if (write)
+		if (!v->vfo)
+			radio_req_air_quick(mode, v->channel_number, field, *value);
+		else if (write)
 			radio_req_p25_settings(&s);
 		return true;
 	}
@@ -729,7 +761,9 @@ bool ui_svc_quick_air(uint8_t mode, uint8_t field, uint16_t *value, bool write)
 			break;
 		default: return false;
 		}
-		if (write)
+		if (!v->vfo)
+			radio_req_air_quick(mode, v->channel_number, field, *value);
+		else if (write)
 			radio_req_nxdn_settings(&s);
 		return true;
 	}

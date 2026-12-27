@@ -3015,7 +3015,8 @@ static int test_md380_quick(void)
 		{QT_POWER, QT_HEAR_ALL, QT_MODE, QT_TIMESLOT, QT_CC, QT_TALK_TO, QT_SPLIT, QT_TO_MEMORY, QT_SWEEP},
 	};
 	static const uint8_t digital_expected[][9] = {
-		{QT_POWER, QT_UNUSED, QT_SCAN, QT_UNUSED, QT_UNUSED, QT_UNUSED, QT_EDIT_MEMORY, QT_TO_VFO, QT_SWEEP},
+		{QT_POWER, QT_AIR_RX_GROUP, QT_SCAN, QT_AIR_RX_CODE, QT_AIR_TX_CODE, QT_AIR_TX_GROUP,
+		 QT_EDIT_MEMORY, QT_TO_VFO, QT_SWEEP},
 		{QT_POWER, QT_AIR_RX_GROUP, QT_MODE, QT_AIR_RX_CODE, QT_AIR_TX_CODE, QT_AIR_TX_GROUP,
 		 QT_SPLIT, QT_TO_MEMORY, QT_SWEEP},
 		{QT_POWER, QT_UNUSED, QT_SCAN, QT_UNUSED, QT_UNUSED, QT_YSF_ROOMS, QT_EDIT_MEMORY, QT_TO_VFO, QT_SWEEP},
@@ -3026,6 +3027,10 @@ static int test_md380_quick(void)
 		{ "P25 VFO edit TX NAC uses decimal input", "ok 4 up ok dlmode:p25 quick",
 		  "5 6 6 0 ok", "screen=quick shows=294 writes=0", 5, false },
 		{ "NXDN VFO edit RX RAN", "ok 4 up ok dlmode:nxdn quick",
+		  "4 2 3 ok", "screen=quick shows=23 writes=0", 4, false },
+		{ "P25 memory edits TX NAC without saving", "dlmode:p25 quick",
+		  "5 6 6 0 ok", "screen=quick shows=294 writes=0", 5, false },
+		{ "NXDN memory edits RX RAN without saving", "dlmode:nxdn quick",
 		  "4 2 3 ok", "screen=quick shows=23 writes=0", 4, false },
 		{ "P25 memory opens its channel editor", "dlmode:p25 quick",
 		  "7", "screen=channel writes=0", 1, false },

@@ -4050,6 +4050,8 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
 		bool ysf = v->ch.mode == RADIO_MODE_YSF;
 		if (v->vfo)
 			return ysf ? ysf_vfo[pos] : air_vfo[pos];
+		if (!ysf && v->ch.kind != CODEPLUG_KIND_P25_TRUNK && memory[pos] == QT_UNUSED)
+			return air_vfo[pos];
 		return ysf && pos == 5 ? QT_YSF_ROOMS : memory[pos];
 	}
 #endif
@@ -4154,7 +4156,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 	case QT_AIR_TX_CODE:
 	case QT_AIR_TX_GROUP: {
 		uint16_t n;
-		if (!ui_svc_quick_air(v->ch.mode, kind - QT_AIR_RX_GROUP, &n, false))
+		if (!ui_svc_quick_air(v, kind - QT_AIR_RX_GROUP, &n, false))
 			return false;
 		if (editing)
 			sb_u32(&b, s->air_quick_edit, 1);

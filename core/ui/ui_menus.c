@@ -2997,7 +2997,7 @@ static void ced_air_read(uint16_t number, const channel_t *ch)
 			c->tx_nac = c->rx_nac == P25_NAC_ANY ? P25_NAC_DEFAULT : c->rx_nac;
 #ifdef MD380_FIXED_QUICK
 			if (v->vfo)
-				(void)ui_svc_quick_air(RADIO_MODE_P25, UI_AIR_TX_CODE, &c->tx_nac, false);
+				(void)ui_svc_quick_air(v, UI_AIR_TX_CODE, &c->tx_nac, false);
 #endif
 		} else if (!p25_conv_params(number, ch, c)) {
 			ced_air_default(RADIO_MODE_P25);

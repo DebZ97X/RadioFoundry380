@@ -102,7 +102,7 @@ static inline const char *ui_mode_name(uint8_t mode)
 uint8_t ui_svc_vfo_copy(const radio_view_t *v);
 #ifdef MD380_FIXED_QUICK
 enum { UI_AIR_RX_GROUP, UI_AIR_RX_CODE, UI_AIR_TX_CODE, UI_AIR_TX_GROUP };
-bool ui_svc_quick_air(uint8_t mode, uint8_t field, uint16_t *value, bool write);
+bool ui_svc_quick_air(const radio_view_t *v, uint8_t field, uint16_t *value, bool write);
 #endif
 bool ui_svc_hear_all(bool on);
 bool ui_svc_privacy(bool on);			// false also when there is no key: the UI says how to add one
