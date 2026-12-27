@@ -3009,9 +3009,9 @@ static int check_satellite_path_endpoint_colors(void)
 static int test_md380_quick(void)
 {
 	static const uint8_t expected[][9] = {
-		{QT_POWER, QT_MONITOR, QT_SCAN, QT_BANDWIDTH, QT_TONE, QT_SQUELCH, QT_TALKAROUND, QT_TO_VFO, QT_SWEEP},
+		{QT_POWER, QT_MONITOR, QT_SCAN, QT_BANDWIDTH, QT_TONE, QT_SQUELCH, QT_EDIT_MEMORY, QT_TO_VFO, QT_SWEEP},
 		{QT_POWER, QT_MONITOR, QT_MODE, QT_BANDWIDTH, QT_TONE, QT_SQUELCH, QT_SPLIT, QT_TO_MEMORY, QT_SWEEP},
-		{QT_POWER, QT_HEAR_ALL, QT_SCAN, QT_TIMESLOT, QT_CC, QT_TALK_TO, QT_PRIVACY, QT_TO_VFO, QT_SWEEP},
+		{QT_POWER, QT_HEAR_ALL, QT_SCAN, QT_TIMESLOT, QT_CC, QT_TALK_TO, QT_EDIT_MEMORY, QT_TO_VFO, QT_SWEEP},
 		{QT_POWER, QT_HEAR_ALL, QT_MODE, QT_TIMESLOT, QT_CC, QT_TALK_TO, QT_SPLIT, QT_TO_MEMORY, QT_SWEEP},
 	};
 	static const uint8_t digital_expected[][9] = {
@@ -3061,9 +3061,21 @@ static int test_md380_quick(void)
 			}
 		}
 	}
+	view.vfo = false;
+	view.split_ok = true;
+	static const uint8_t repeater_modes[] = {
+		RADIO_MODE_FM, RADIO_MODE_DMR, RADIO_MODE_P25, RADIO_MODE_NXDN, RADIO_MODE_YSF,
+	};
+	for (size_t i = 0; i < sizeof repeater_modes; i++) {
+		view.ch.mode = repeater_modes[i];
+		if (ui_quick_kind(6, &view) != QT_TALKAROUND) {
+			printf("FAIL MD-380 repeater mode %u missing Talkaround\n", view.ch.mode);
+			return 1;
+		}
+	}
 	for (size_t i = 0; i < sizeof fixed_flows / sizeof fixed_flows[0]; i++)
 		run_flow(&fixed_flows[i], sim_geom_find("160x120i5"), SIM_MAP_K, "MD-380 fixed Quick");
-	printf("# MD-380 fixed Quick: 90 tile checks, %d flows\n", flows_run);
+	printf("# MD-380 fixed Quick: 95 tile checks, %d flows\n", flows_run);
 	return fails != 0;
 }
 #endif

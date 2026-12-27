@@ -4015,11 +4015,15 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
 	if (pos < 0 || pos >= UI_QUICK_TILES)
 		return QT_POWER;
 #ifdef MD380_FIXED_QUICK
+	if (pos == 6 && !v->vfo && v->split_ok &&
+	    (v->ch.mode == RADIO_MODE_FM || v->ch.mode == RADIO_MODE_DMR ||
+	     v->ch.mode == RADIO_MODE_P25 || v->ch.mode == RADIO_MODE_NXDN || v->ch.mode == RADIO_MODE_YSF))
+		return QT_TALKAROUND;
 	static const uint8_t fixed_fm[UI_QUICK_TILES] = {
-		QT_POWER, QT_MONITOR, QT_SCAN, QT_BANDWIDTH, QT_TONE, QT_SQUELCH, QT_TALKAROUND, QT_TO_VFO, QT_SWEEP,
+		QT_POWER, QT_MONITOR, QT_SCAN, QT_BANDWIDTH, QT_TONE, QT_SQUELCH, QT_EDIT_MEMORY, QT_TO_VFO, QT_SWEEP,
 	};
 	static const uint8_t fixed_dmr[UI_QUICK_TILES] = {
-		QT_POWER, QT_HEAR_ALL, QT_SCAN, QT_TIMESLOT, QT_CC, QT_TALK_TO, QT_PRIVACY, QT_TO_VFO, QT_SWEEP,
+		QT_POWER, QT_HEAR_ALL, QT_SCAN, QT_TIMESLOT, QT_CC, QT_TALK_TO, QT_EDIT_MEMORY, QT_TO_VFO, QT_SWEEP,
 	};
 	if (v->ch.mode == RADIO_MODE_FM || v->ch.mode == RADIO_MODE_DMR) {
 		if (v->vfo) {

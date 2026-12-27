@@ -318,8 +318,8 @@ been checked against another radio yet ([Radio reference](23-radios.md)).
   fail with an 8-bit key: use **ETSI** or **TMS** ([Messages](10-messages-and-signaling.md)). 16-bit basic privacy has no form for data, so with a 16-bit key
   the radio sends no text messages or other data: a message you send fails. Scrambled data the radio can't read is
   not shown.
-- **\***, **6** turns privacy on for your calls ("Privacy on for now"). Home shows "Priv". **Back** on Home turns it
-  off again.
+- On radios with a Privacy Quick tile, select it to turn privacy on for your calls ("Privacy on for now"). Home shows "Priv". **Back** on Home turns it
+  off again. The MD-380 fixed Quick grid leaves privacy controls in the settings and channel editor.
 
 Most countries don't allow encrypted or scrambled messages on amateur frequencies: read
 [Encryption on amateur frequencies](04-programming.md#encryption-on-amateur-frequencies) before using basic privacy or AES
