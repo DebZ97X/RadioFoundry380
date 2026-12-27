@@ -459,6 +459,8 @@ The same on every screen (information-architecture.md, key maps 7.1 to 7.5):
 | digits | Find on Home, numbered rows in lists, T9 letters in filters; nothing while PTT keys the radio; on FM the input task gives them, \* and # to the radio core as DTMF and the UI never sees them (`radio-features.md` 3.7) | speed dial (a toast for now); nothing while PTT keys the radio |
 | PTT | talk to the focused person or talkgroup once (one-shot), else the channel's target | |
 
+On boards with `BOARD_CHANNEL_SWITCH`, Up / Down on Home defaults to Zone. The first load of older settings converts a saved Channel choice to Zone, preserving the other Home settings. Subsequent loads honor the saved choice.
+
 Radios without some keys fall back as the key maps say (few-key map F in the tests). Up / Down on Home change the
 channel (Settings > Keys > Up/Down on Home: or the zone, or on a DMR channel the talk target, stepping through the
 channel's contact and its listen list; the arrow keys only: the channel knob, ENC_STEP, always steps the channel or the
@@ -469,11 +471,21 @@ A channel switch read as a position (`hal_input_t.position`, `drivers/input/chsw
 selects that position in the zone (`radio_req_zone_pos`), at power-on too, so the channel is always the one the knob
 points at, and again after a zone change (a new zone starts on its first channel). It asks again until the radio is
 on it, so a turn during a transmission, in hotspot mode or before the codeplug is loaded takes effect afterward; a
-position past the end of the zone changes nothing. Once on it, the knob is left alone until it moves or the zone
-changes, so a scan stands. A host's zone and channel request ([tcp-services.md](tcp-services.md) 8) holds too: the
+position without a programmed channel shows **Unprogrammed** on Home and inhibits receive and transmit. The knob
+is left alone until it moves or the zone changes. On boards with a position switch, **Settings > Talk & Listen > Scan Stop** defaults to **Scan Position**.
+**Knob Position** selects the physical slot on a manual zone scan stop. **Last Hit** selects the last
+channel or VFO frequency that held the current scan. With no hit, the radio stays at the current scan position.
+The assignable **Scan** Quick tile toggles zone or VFO scanning. With the tile focused, **Context** opens a picker
+for the shared Scan Stop preference. It offers **Knob Position** only in memory mode on boards with a position switch.
+The explicit **Stay here** scan action keeps the scanned channel with any setting. A host's zone and channel request ([tcp-services.md](tcp-services.md) 8) holds too: the
 radio stays on the host's choice, in that zone, until the knob moves. Its position is `input.switch_pos` in the debug
 link view
 (-1: no switch, or not settled). A radio's hardware page says which kind of knob it has.
+During dual watch, each pane keeps its own channel or VFO tuning when selected. Turning a position switch selects that slot in the
+selected memory pane's zone if the slot can be watched. A VFO pane and an endless encoder still use steps.
+When returning to regular memory mode from the VFO or dual watch, the restored channel stays selected
+until the switch moves again. While a menu or other screen is open above Home, switch turns belong
+to that screen. Returning to Home keeps the current channel until the switch moves again.
 
 VFO_TOGGLE goes between the channel and the VFO, "VFO" and "Back to channels" (in dual watch, on the selected side).
 It is the VFO / MR key's short press, and any side key can send it with the VFO/Channel function (3.1). The VFO / MR

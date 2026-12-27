@@ -58,6 +58,12 @@ typedef struct {
 	  "screen=message focus=Full_message", 1, false }, \
 	{ "7 PTT in Full message calls the sender", "msg:9991234," LONG_TEXT " wait:9000 ok 2 ok ok", "ptt", \
 	  "txid=9991234 txpriv=1", 1, false },
+// One more row from the end of a stored channel's editor when Delete Memory is available.
+#if CONFIG_ZONE_EDIT
+#define CE_DELETE_UP " up"
+#else
+#define CE_DELETE_UP ""
+#endif
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
@@ -131,6 +137,8 @@ static const flow_t flows[] = {
 	{ "Canceled satellite TLE entry reopens empty", "", "ok 6 9 ok ctx 2 back back ctx",
 	  "screen=satellite-tle-text hides=A_", 19, false },
 #endif
+	{ "menu owns the physical selector until Home returns", "", "ok expect:switchmenu=1 down back",
+	  "screen=home switchmenu=0 pos=3", 3, false },
 	{ "menu entry keeps an available first row", "", "ok", "screen=hub focus=Contacts", 1, false },
 #if CONFIG_GPS
 	{ "menu disabled row still explains why", "ok 7 5", "up ok", "focus=Send_position toast=No_GPS_on_this_radio", 2, false },
@@ -367,8 +375,8 @@ static const flow_t flows[] = {
 	{ "stored P25 channel as FM: yes saves", "chkind:3,p25 ok 5 ok down down ok long:ok", "down ok",
 	  "screen=channel writes=1 toast=Saved_channel_3 shows=FM hides=NAC", 2, true },
 	// Save as new channel takes nothing from the stored one: not asked
-	{ "stored P25 channel as FM: a new channel isn't asked", "chkind:3,p25 ok 5 ok down down ok", "up up up ok",
-	  "screen=channel writes=1 toast=Saved_as_channel_41", 4, true },
+	{ "stored P25 channel as FM: a new channel isn't asked", "chkind:3,p25 ok 5 ok down down ok", "up up up" CE_DELETE_UP " ok",
+	  "screen=channel writes=1 toast=Saved_as_channel_41", 4 + CONFIG_ZONE_EDIT, true },
 #if CONFIG_NXDN
 	// The same from NXDN: its RAN and rate, no color code or timeslot; an ID past NXDN's range is refused
 	{ "NXDN new from current: RAN", "dlmode:nxdn", "ok 5 up up up ok down down down",
@@ -850,7 +858,7 @@ static const flow_t flows[] = {
 	// task-flows.md 12 says 3: the VFO row is first but Channels opens on the current zone (flow 2), so one Up
 	{ "C channels: every channel", "", "ok 5", "screen=channels focus=3_", 2, false },
 	{ "C a channel's settings", "", "ok 5 ok", "screen=channel", 3, false },
-	// The channel's last rows are Tune to this ch, Share channel to... (with zone sharing) and Save as new channel: Ups from
+	// The channel's last rows are Tune to this ch, Share channel to... (with zone sharing) and Save as new channel, followed by Delete Memory: Ups from
 	// the first row (lists wrap)
 #if CONFIG_ZONE_SHARE
 #define CE_SHARE_UP	" up"
@@ -859,13 +867,13 @@ static const flow_t flows[] = {
 #define CE_SHARE_UP	""
 #define CE_SHARE_PRESS	0
 #endif
-	{ "C go to it from its settings", "ok 5 down down ok", "up up" CE_SHARE_UP " ok", "screen=home pos=5",
-	  3 + CE_SHARE_PRESS, false },
+	{ "C go to it from its settings", "ok 5 down down ok", "up up" CE_SHARE_UP CE_DELETE_UP " ok", "screen=home pos=5",
+	  3 + CE_SHARE_PRESS + CONFIG_ZONE_EDIT, false },
 #if CONFIG_ZONE_SHARE
 	// Share channel to... sends the channel by its number, then the editor stays (zone-share.md 7)
-	{ "C share channel to... from its settings", "ok 5 down down ok", "up up ok", "shows=Share_To zs_sends=0", 3,
+	{ "C share channel to... from its settings", "ok 5 down down ok", "up up" CE_DELETE_UP " ok", "shows=Share_To zs_sends=0", 3 + CONFIG_ZONE_EDIT,
 	  false },
-	{ "C the channel goes, back in its settings", "ok 5 down down ok up up ok", "ok",
+	{ "C the channel goes, back in its settings", "ok 5 down down ok up up" CE_DELETE_UP " ok", "ok",
 	  "screen=channel zs_sends=1 zs_one=1 zs_zone=65535 zs_pos=5", 1, false },
 #endif
 #endif
@@ -896,6 +904,13 @@ static const flow_t flows[] = {
 	{ "21 1 cycles punctuation", "ok 5 ok ok quick quick quick quick quick quick quick quick quick quick", "1 1 1 1", "showsraw=,_", 4, false },
 	{ "21 a slow * deletes, no key lock", "ok 5 ok ok 4 6", "long:quick", "shows=COUNTY_DMRG locked=0", 1, false },
 	{ "21 a held digit types itself", "ok 5 ok ok quick quick quick quick quick quick quick quick quick quick", "long:7", "showsraw=7_", 1, false },
+#if CONFIG_ZONE_EDIT && CONFIG_CHANNEL_EDIT
+	{ "Delete Memory defaults to Keep memory", "ok 5 ok up ok", "ok",
+	  "screen=channel writes=0", 1, false },
+	{ "Delete Memory frees a newly saved channel",
+	  "ok 5 up up up ok long:ok up ok", "down ok",
+	  "screen=channels writes=2 hides=41_COUNTY_DMR_2", 2, true },
+#endif
 	{ "22 new from current settings, saved", "", "ok 5 up up up ok long:ok",
 	  "writes=1 toast=Saved_as_channel_41", 7, true },
 	// The copy of a channel with a squelch level of its own has the level changed for now (#1310)
@@ -976,16 +991,16 @@ static const flow_t flows[] = {
 	{ "E a name to save", "ok 5 ok ok quick quick quick quick quick quick quick quick quick quick", "ok long:ok",
 	  "toast=Give_it_a_name writes=0", 2, false },
 	{ "E nothing changed to save", "ok 5 ok", "long:ok", "toast=No_changes writes=0", 1, false },
-	{ "E go to it asks for a save first", "ok 5 ok down down ok", "up up up up up" CE_SHARE_UP " ok",
+	{ "E go to it asks for a save first", "ok 5 ok down down ok", "up up up up up" CE_SHARE_UP CE_DELETE_UP " ok",
 	  "toast=Save_first screen=channel",
-	  6 + CE_SHARE_PRESS, false },
+	  6 + CE_SHARE_PRESS + CONFIG_ZONE_EDIT, false },
 #if CONFIG_ZONE_SHARE
-	{ "E share asks for a save first", "ok 5 ok down down ok", "up up up up up ok",
-	  "toast=Save_first screen=channel zs_sends=0", 6, false },
+	{ "E share asks for a save first", "ok 5 ok down down ok", "up up up up up" CE_DELETE_UP " ok",
+	  "toast=Save_first screen=channel zs_sends=0", 6 + CONFIG_ZONE_EDIT, false },
 #endif
 	{ "E saved: Back leaves without asking", "ok 5 ok down down ok", "long:ok back", "screen=channels writes=1", 2,
 	  true },
-	{ "E save as new takes the next free number", "ok 5 ok up ok", "ok", "toast=Saved_as_channel_42 writes=2", 1, true },
+	{ "E save as new takes the next free number", "ok 5 ok up" CE_DELETE_UP " ok", "ok", "toast=Saved_as_channel_42 writes=2", 1, true },
 	{ "E the new channel is in the list", "ok 5 up up up ok long:ok", "back up", "focus=41_COUNTY_DMR_2", 2, true },
 	{ "E new from the VFO is named by its frequency", "ok 4 up ok", "ok 5 ok", "shows=146.520 shows=41", 3, false },
 #endif
@@ -1597,13 +1612,16 @@ static const flow_t flows[] = {
 	{ "26 delete a zone ahead of the zone in use: the radio follows", "ok 4 down down ok",
 	  "ok 4 up ctx up ok " ZO_DELETE_KEY " down ok", "screen=zones count=4 zone=1 writes=1 toast=Deleted_Simplex", 9, true },
 	// The channel editor's Zones row: every zone, OK puts the channel in or takes it out
-	{ "26 channel editor: Zones opens every zone", "ok 5 ok up up up up", "ok", "screen=chzones count=3 shows=In", 1,
+	{ "26 channel editor: Zones opens every zone", "ok 5 ok up up up up" CE_DELETE_UP, "ok", "screen=chzones count=3 shows=In", 1,
 	  false },
-	{ "26 channel editor: Zones adds it to a zone", "", "ok 5 ok up up up up ok down ok",
-	  "screen=chzones writes=1 toast=Added_to_Simplex", 10, true },
-	{ "26 channel editor: Zones takes it out of one", "ok 5 ok up up up up ok", "ok",
+	{ "26 channel editor: full zone refuses additions",
+	  "zonesize:1,80 ok 5 ok up up up up" CE_DELETE_UP " ok down", "ok",
+	  "screen=chzones writes=0 toast=Zone_full", 1, false },
+	{ "26 channel editor: Zones adds it to a zone", "", "ok 5 ok up up up up" CE_DELETE_UP " ok down ok",
+	  "screen=chzones writes=1 toast=Added_to_Simplex", 10 + CONFIG_ZONE_EDIT, true },
+	{ "26 channel editor: Zones takes it out of one", "ok 5 ok up up up up" CE_DELETE_UP " ok", "ok",
 	  "screen=chzones writes=1 toast=Removed_from_Local_repeaters", 1, true },
-	{ "26 channel editor: back on the Zones row", "ok 5 ok up up up up ok down ok", "back", "screen=channel focus=Zones",
+	{ "26 channel editor: back on the Zones row", "ok 5 ok up up up up" CE_DELETE_UP " ok down ok", "back", "screen=channel focus=Zones",
 	  1, false },
 	// Zones > Create New Zone (the last row): named, written empty, then focused on Zones; OK opens it
 	{ "26 new zone: the last row of Zones", "ok 4", "down down down", "screen=zones focus=Create_New_Zone", 3, false },
@@ -1742,6 +1760,8 @@ static const flow_t flows_k[] = {
 		{ "11 dual watch: P1 moves the selected", "quick 7 ctx 3 5 ok", "user1", "dual=1 azone=2", 1, false },
 		{ "11 dual watch: Up/Down on zone, the knob still steps", "ok 7 8 down down ok long:back quick 7 ctx 3 5 ok", "enc+",
 	  "dual=1 azone=0 apos=4", 1, false },
+	{ "11 dual watch: A/B recalls both panes after a physical knob turn", "quick 7 ctx 3 5 ok sk2 slot7 sk2",
+	  "slot6 sk2", "dual=1 sel=B apos=6 bpos=7", 2, false },
 #if CONFIG_UI_COLOR
 	{ "S theme light (color screens)", "", "ok 7 2 down down ok", "set7=1", 6, false },
 	{ "S highlight color red (the first after Default)", "", "ok 7 2 down down down ok", "set61=1", 7, false },
@@ -2985,8 +3005,74 @@ static int check_satellite_path_endpoint_colors(void)
 }
 #endif
 
+#ifdef MD380_FIXED_QUICK
+static int test_md380_quick(void)
+{
+	static const uint8_t expected[][9] = {
+		{QT_POWER, QT_MONITOR, QT_SCAN, QT_BANDWIDTH, QT_TONE, QT_SQUELCH, QT_TALKAROUND, QT_TO_VFO, QT_SWEEP},
+		{QT_POWER, QT_MONITOR, QT_MODE, QT_BANDWIDTH, QT_TONE, QT_SQUELCH, QT_SPLIT, QT_TO_MEMORY, QT_SWEEP},
+		{QT_POWER, QT_HEAR_ALL, QT_SCAN, QT_TIMESLOT, QT_CC, QT_TALK_TO, QT_PRIVACY, QT_TO_VFO, QT_SWEEP},
+		{QT_POWER, QT_HEAR_ALL, QT_MODE, QT_TIMESLOT, QT_CC, QT_TALK_TO, QT_SPLIT, QT_TO_MEMORY, QT_SWEEP},
+	};
+	static const uint8_t digital_expected[][9] = {
+		{QT_POWER, QT_UNUSED, QT_SCAN, QT_UNUSED, QT_UNUSED, QT_UNUSED, QT_EDIT_MEMORY, QT_TO_VFO, QT_SWEEP},
+		{QT_POWER, QT_AIR_RX_GROUP, QT_MODE, QT_AIR_RX_CODE, QT_AIR_TX_CODE, QT_AIR_TX_GROUP,
+		 QT_SPLIT, QT_TO_MEMORY, QT_SWEEP},
+		{QT_POWER, QT_UNUSED, QT_SCAN, QT_UNUSED, QT_UNUSED, QT_YSF_ROOMS, QT_EDIT_MEMORY, QT_TO_VFO, QT_SWEEP},
+		{QT_POWER, QT_RX_DGID, QT_MODE, QT_YSF_VOICE, QT_DGID, QT_YSF_ROOMS, QT_SPLIT, QT_TO_MEMORY, QT_SWEEP},
+	};
+	static const uint8_t digital_modes[] = { RADIO_MODE_P25, RADIO_MODE_NXDN, RADIO_MODE_YSF };
+	static const flow_t fixed_flows[] = {
+		{ "P25 VFO edit TX NAC uses decimal input", "ok 4 up ok dlmode:p25 quick",
+		  "5 6 6 0 ok", "screen=quick shows=294 writes=0", 5, false },
+		{ "NXDN VFO edit RX RAN", "ok 4 up ok dlmode:nxdn quick",
+		  "4 2 3 ok", "screen=quick shows=23 writes=0", 4, false },
+		{ "P25 memory opens its channel editor", "dlmode:p25 quick",
+		  "7", "screen=channel writes=0", 1, false },
+		{ "Quick changes do not save", "quick 4", "long:ok", "writes=0 screen=quick", 1, false },
+		{ "Home does not save Quick changes", "quick 4 back", "long:ok", "writes=0 screen=home", 1, false },
+		{ "Fixed Scan opens Scan Stop", "quick 9", "ctx", "screen=quick-scan-stop scanning=1", 1, false },
+		{ "Copy to Memory opens without writing", "ok 4 up ok quick", "8", "screen=channel writes=0", 1, false },
+		{ "Copy to Memory saves and opens Zones", "ok 4 up ok quick 8", "long:ok",
+		  "screen=chzones writes=1 toast=Saved_as_channel_41", 1, true },
+	};
+	radio_view_t view = {0};
+
+	for (size_t layout = 0; layout < sizeof expected / sizeof expected[0]; layout++) {
+		view.ch.mode = layout < 2 ? RADIO_MODE_FM : RADIO_MODE_DMR;
+		view.vfo = (layout & 1u) != 0;
+		for (int tile = 0; tile < UI_QUICK_TILES; tile++) {
+			if (ui_quick_kind(tile, &view) != expected[layout][tile]) {
+				printf("FAIL MD-380 Quick layout %zu tile %d\n", layout, tile + 1);
+				return 1;
+			}
+		}
+	}
+	for (size_t mode = 0; mode < sizeof digital_modes; mode++) {
+		view.ch.mode = digital_modes[mode];
+		for (int vfo = 0; vfo < 2; vfo++) {
+			view.vfo = vfo != 0;
+			for (int tile = 0; tile < UI_QUICK_TILES; tile++) {
+				if (ui_quick_kind(tile, &view) != digital_expected[(mode == 2 ? 2 : 0) + vfo][tile]) {
+					printf("FAIL MD-380 digital Quick mode %u VFO %d tile %d\n",
+					       view.ch.mode, vfo, tile + 1);
+					return 1;
+				}
+			}
+		}
+	}
+	for (size_t i = 0; i < sizeof fixed_flows / sizeof fixed_flows[0]; i++)
+		run_flow(&fixed_flows[i], sim_geom_find("160x120i5"), SIM_MAP_K, "MD-380 fixed Quick");
+	printf("# MD-380 fixed Quick: 90 tile checks, %d flows\n", flows_run);
+	return fails != 0;
+}
+#endif
+
 int main(void)
 {
+#ifdef MD380_FIXED_QUICK
+	return test_md380_quick();
+#endif
 	if (check_name_is_id() != 0)
 		return 1;
 #if CONFIG_SATELLITE_TLE

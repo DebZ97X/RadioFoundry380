@@ -209,6 +209,9 @@ static __attribute__((noinline)) int32_t setting_get_radio(uint8_t id)
 		radio_get_settings(&rs);
 		return rs.bcast_step == RADIO_BCAST_STEP_100 ? 100 : 200;
 #endif
+	case UI_SET_SCAN_STOP:
+		radio_get_settings(&rs);
+		return rs.scan_stop_mode;
 	case UI_SET_TALK_PERMIT:
 	case UI_SET_SCAN_TONE:
 		radio_get_settings(&rs);
@@ -478,6 +481,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	case UI_SET_REPLY_S:
 	case UI_SET_TALK_PERMIT:
 	case UI_SET_SCAN_TONE:
+	case UI_SET_SCAN_STOP:
 #if !CONFIG_SIG_TONES
 	case UI_SET_SIG_DMR ... UI_SET_SIG_STEP:	// nothing to set in this build (the menu has no row)
 #endif
@@ -1588,6 +1592,28 @@ static void zone_kick(void)
 static void zone_drop(void)
 {
 	zq_tail = zq_head;
+}
+
+static void delete_memory_job(void *ctx)
+{
+	(void)ctx;
+	storage_lock();
+	bool ok = codeplug_serial() == job.id && zone_edit_delete_channel(job.channel) == ZONE_EDIT_OK;
+	storage_unlock();
+	if (!ok)
+		save_failed(TRN(STORE_ERR_DELETE_MEMORY, "Couldn't finish deleting memory"));
+}
+
+bool ui_svc_delete_memory(uint16_t number)
+{
+	// Deleting a memory must never offer to erase a foreign codeplug.
+	if (number == 0 || job_busy() || ui_svc_zone_pending() ||
+	    codeplug_foreign() || codeplug_source() != CODEPLUG_OPENFW)
+		return false;
+
+	job.channel = number;
+	job.id = codeplug_serial();	// a replacement codeplug may reuse this number before the job runs
+	return storage_job_post(delete_memory_job, NULL);
 }
 
 bool ui_svc_zone_edit(const zone_op_t *op)

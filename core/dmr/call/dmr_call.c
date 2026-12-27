@@ -1717,10 +1717,17 @@ static bool voice_channel_busy(uint32_t now)
 	bool call = s.rx != RXC_NONE && !(s.rx == RXC_OTHER && s.rx_echo);
 
 	switch (s.cfg.access) {
-	case DMR_ACCESS_POLITE_CC:
-		return call || (s.cfg.rmo ?
+	case DMR_ACCESS_POLITE_CC: {
+		// Other group voice on the repeater output doesn't block the selected group on its input.
+		dmr_target_t target = effective_target(now);
+		bool other = s.cfg.rmo && s.cfg.tx_other_group && s.rx == RXC_OTHER &&
+			     s.view.caller.group && !s.view.caller.encrypted && !target.private_call &&
+			     target.id != 0 && target.id == s.cfg.talk_target.id &&
+			     !group_listened(s.view.caller.dst, now);
+		return (call && !other) || (s.cfg.rmo ?
 				!elapsed(now, s.last_rpt_data_ms, s.rpt_data_seen, DMR_CALL_LBT_RMO_MS) :
 				!elapsed(now, s.last_dmo_own_data_ms, s.dmo_own_data_seen, DMR_CALL_LBT_DMO_MS));
+	}
 	case DMR_ACCESS_POLITE_ALL:
 		return call || !elapsed(now, s.last_any_ms, s.any_seen, DMR_CALL_LBT_DMO_MS);
 	default:
@@ -2718,6 +2725,7 @@ void dmr_call_configure(const dmr_call_config_t *cfg)
 	// and the reply window stay (a call heard as not ours plays at once, rx_recheck)
 	bool filter_change = cfg->listen.any_cc != s.cfg.listen.any_cc || cfg->listen.both_ts != s.cfg.listen.both_ts;
 	bool target_change = !same_target(cfg->talk_target, s.cfg.talk_target);
+	bool monitor_off = s.cfg.listen.hear_all && !cfg->listen.hear_all;
 
 	if (rf_change && s.configured) {
 		if (s.data_active && s.modem)
@@ -2770,6 +2778,21 @@ void dmr_call_configure(const dmr_call_config_t *cfg)
 	// The call ended above may still be on the air: the modem reports it again, with its LC (issue 1759)
 	if (s.running && (rf_change || narrowed) && s.modem->rx_call_ended)
 		s.modem->rx_call_ended();
+	if (monitor_off) {
+		s.reply_set = false;
+		if (s.rx == RXC_PLAY) {
+			dmr_lc_t lc;
+			dmr_lc_unpack(s.call_lc, &lc);
+			if (!rx_accept(&lc, s.now)) {
+				dual_flush();
+				if (s.sink && s.sink->end)
+					s.sink->end(s.sink->ctx);
+				// Keep tracking the call without playing it or granting a reply on teardown.
+				s.rx = RXC_OTHER;
+				s.have_index = false;
+			}
+		}
+	}
 	if (!rf_change && s.rx == RXC_OTHER)
 		rx_recheck(s.now);
 }

@@ -167,6 +167,8 @@ without a TX contact, unless it is RX only. It says which. A DMR channel where t
 saves when it is RX only.
 
 **Save as new channel** stores the edited copy at the lowest free number and leaves the original as it was.
+For a stored memory, **Delete Memory** at the bottom of the editor asks for confirmation. It removes the memory
+from every stored zone before freeing its channel number. **Keep memory** or **Back** cancels.
 **Tune to this ch** tunes the channel and **Share channel to...** sends it to another radio ([Sharing a zone](#sharing-a-zone));
 save or discard your changes first.
 
@@ -196,9 +198,17 @@ quick-settings changes, or of the VFO, at the lowest free channel number. The na
 frequency). Change what differs, then hold **OK** to save it. A new channel is in no zone yet: add it to one with **Add channel** in the
 zone's list ([Editing a zone](#editing-a-zone)), or use **Copy here** there to make the copy and add it in one step.
 
+On the MD-380, MD-390, and RT3, use VFO **Quick**, **8** (**Copy to Memory**) to open this editor. The tile
+opens an unsaved copy. Select **Save** or hold **OK** to save it. If the zone editor is built in, the **Zones** list
+opens at the current zone. A zone shows **In** if it contains the channel, **x** if it is full, or **–** if it has
+room. Press **OK** to add or remove the new channel, or **Back** to finish without placing it.
+
+After **Copy to Memory**, **Red Back** in Zones is **Done** and returns to Home.
+
 ## Saving changes to a channel
 
-Change power, squelch, tone, bandwidth, timeslot, color code or mode with quick settings. Then hold **OK** on Home or
+On the MD-380, MD-390, and RT3, use **Edit Channel** and save there to update a memory. On other boards, change power,
+squelch, tone, bandwidth, timeslot, color code or mode with quick settings, then hold **OK** on Home or
 in quick settings. The radio writes the channel in the background and shows "Saved to channel".
 
 A channel can have its own squelch level, which you set in the channel editor on the website. The editor's levels go

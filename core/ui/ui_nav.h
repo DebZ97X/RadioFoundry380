@@ -57,6 +57,14 @@ typedef enum {
 #if CONFIG_BENCH_DIAG && CONFIG_P25 && CONFIG_UI_SETTINGS
 	SCR_P25_TEST,
 #endif
+#if CONFIG_UI_SETTINGS
+#if CONFIG_SCAN
+	SCR_QUICK_SCAN_STOP,
+#endif
+#endif
+#if CONFIG_ZONE_EDIT
+	SCR_CHDELETE,
+#endif
 	SCR_COUNT
 } ui_scr_t;
 
@@ -172,6 +180,9 @@ void ui_go_home(void);
 void ui_toast(const char *text);
 // Save temporary channel changes and tell the user why a save cannot start
 bool ui_try_save_channel(void);
+#if CONFIG_CHANNEL_EDIT
+void ui_channel_new_from_current(bool place_in_zones);
+#endif
 void ui_dirty(void);
 bool ui_about_busy(void);	// About is still working out the image hash: redraw it at the fast rate (CONFIG_SUPPORT_INFO)
 // The one buffer for the text a page builds as it draws (a list's body, About): starts *b over it, returns its start.

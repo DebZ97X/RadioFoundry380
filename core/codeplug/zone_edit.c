@@ -8,6 +8,16 @@
 #include "settings/settings.h"
 #include "storage/storage.h"
 
+uint16_t zone_edit_capacity(void)
+{
+	uint16_t capacity = codeplug_zone_capacity();
+#ifdef RFOUNDRY_ZONE_EDIT_LIMIT
+	if (capacity > RFOUNDRY_ZONE_EDIT_LIMIT)
+		capacity = RFOUNDRY_ZONE_EDIT_LIMIT;
+#endif
+	return capacity;
+}
+
 int zone_list_find(const zone_t *z, uint16_t channel)
 {
 	for (uint16_t i = 0; i < z->count; i++) {
@@ -114,7 +124,7 @@ static zone_edit_result_t create_locked(uint16_t *index)
 	if (work.name[0] == '\0') {
 		return ZONE_EDIT_NO_NAME;
 	}
-	if (work.count > codeplug_zone_capacity() || work.count > CODEPLUG_ZONE_MAX) {
+	if (work.count > zone_edit_capacity() || work.count > CODEPLUG_ZONE_MAX) {
 		return ZONE_EDIT_FULL;
 	}
 	for (uint16_t i = 0; i < work.count; i++) {
@@ -182,12 +192,37 @@ zone_edit_result_t zone_edit_insert(uint16_t zone, uint16_t pos, uint16_t channe
 	storage_lock();
 	zone_edit_result_t r = load(zone);
 	if (r == ZONE_EDIT_OK) {
-		r = codeplug_channel(channel, &probe) ? zone_list_insert(&work, pos, channel, codeplug_zone_capacity()) :
+		r = codeplug_channel(channel, &probe) ? zone_list_insert(&work, pos, channel, zone_edit_capacity()) :
 						     ZONE_EDIT_NO_CHANNEL;
 	}
 	if (r == ZONE_EDIT_OK) {
 		r = write_back(zone);
 	}
+	storage_unlock();
+	return r;
+}
+
+// Remove stored zone references first so a reused channel number cannot inherit them.
+zone_edit_result_t zone_edit_delete_channel(uint16_t channel)
+{
+	storage_lock();
+	zone_edit_result_t r = codeplug_channel(channel, &probe) ? ZONE_EDIT_OK : ZONE_EDIT_NO_CHANNEL;
+	uint16_t count = codeplug_zones_stored() ? codeplug_zone_count() : 0;
+	for (uint16_t zone = 0; zone < count && r == ZONE_EDIT_OK; zone++) {
+		r = load(zone);
+		if (r != ZONE_EDIT_OK)
+			break;
+		bool changed = false;
+		int pos;
+		while ((pos = zone_list_find(&work, channel)) >= 0) {
+			zone_list_remove(&work, (uint16_t)pos);
+			changed = true;
+		}
+		if (changed)
+			r = write_back(zone);
+	}
+	if (r == ZONE_EDIT_OK && !codeplug_delete_channel(channel))
+		r = ZONE_EDIT_FAILED;
 	storage_unlock();
 	return r;
 }
@@ -229,7 +264,7 @@ zone_edit_result_t zone_edit_add_new(uint16_t zone, uint16_t pos, uint16_t numbe
 	}
 	if (r == ZONE_EDIT_OK) {
 		// The zone's checks first, so a full zone leaves no channel behind (a free number is in no zone)
-		r = pos > work.count ? ZONE_EDIT_NO_CHANNEL : work.count >= codeplug_zone_capacity() ? ZONE_EDIT_FULL :
+		r = pos > work.count ? ZONE_EDIT_NO_CHANNEL : work.count >= zone_edit_capacity() ? ZONE_EDIT_FULL :
 										      ZONE_EDIT_OK;
 	}
 	bool wrote = false;
@@ -247,7 +282,7 @@ zone_edit_result_t zone_edit_add_new(uint16_t zone, uint16_t pos, uint16_t numbe
 		}
 	}
 	if (r == ZONE_EDIT_OK) {
-		r = zone_list_insert(&work, pos <= work.count ? pos : work.count, number, codeplug_zone_capacity());
+		r = zone_list_insert(&work, pos <= work.count ? pos : work.count, number, zone_edit_capacity());
 	}
 	if (r == ZONE_EDIT_OK) {
 		r = write_back(zone);

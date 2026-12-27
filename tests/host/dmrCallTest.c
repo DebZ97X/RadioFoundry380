@@ -4336,13 +4336,28 @@ static void test_monitor_both_slots(void)
 	run_ms(30);
 	CHECK(V()->phase == DMR_CALL_PHASE_RX_VOICE && sink_log.begins == 1 && sink_log.ends == 0);
 	CHECK(sim.locked_ts == 0 && sim.cc_filter == -1);
-	// ... and monitor off after it keeps its reply window
+	// Monitor off after the call clears the temporary reply target.
 	rx_header(tg, 1, 1, DMR_SYNC_BS, true);
 	run_ms(30);
 	CHECK(V()->reply_active && V()->tx_target.id == 4444);
 	c.listen.hear_all = c.listen.both_ts = c.listen.any_cc = false;
 	dmr_call_configure(&c);
-	CHECK(V()->reply_active && V()->tx_target.id == 4444 && sim.locked_ts == 1);
+	run_ms(30);
+	CHECK(!V()->reply_active && V()->tx_target.id == TG_TALK && sim.locked_ts == 1);
+
+	// Turning monitor off mid-call mutes an excluded group on the configured slot and color code.
+	c.listen.hear_all = c.listen.both_ts = c.listen.any_cc = true;
+	setup(&c);
+	rx_header(tg, 1, 1, DMR_SYNC_BS, false);
+	run_ms(30);
+	CHECK(V()->phase == DMR_CALL_PHASE_RX_VOICE);
+	c.listen.hear_all = c.listen.both_ts = c.listen.any_cc = false;
+	dmr_call_configure(&c);
+	run_ms(30);
+	CHECK(V()->phase == DMR_CALL_PHASE_RX_BUSY && sink_log.ends == 1);
+	rx_header(tg, 1, 1, DMR_SYNC_BS, true);
+	run_ms(30);
+	CHECK(!V()->reply_active && V()->tx_target.id == TG_TALK);
 
 	// Late entry with both slots busy: a burst held with its LC on one slot never pairs with the other slot's next
 	c.listen.hear_all = c.listen.both_ts = c.listen.any_cc = true;
@@ -6764,6 +6779,30 @@ static void test_sfr_dualpath_rx(void)
 }
 #endif
 
+static void test_duplex_other_group_ptt(void)
+{
+	for (unsigned i = 0; i < 3; i++) {
+		dmr_call_config_t c = base_cfg();
+		c.rmo = i != 2;
+		c.tx_other_group = true;
+		setup(&c);
+		sim.repeater = c.rmo;
+		uint8_t lc[9];
+		mk_lc(lc, 0, i == 1 ? TG_TALK : 1234, 9997030);
+		rx_header(lc, 1, 1, c.rmo ? DMR_SYNC_BS : DMR_SYNC_MS, false);
+		run_ms(60);
+		CHECK(V()->phase == (i == 1 ? DMR_CALL_PHASE_RX_VOICE : DMR_CALL_PHASE_RX_BUSY));
+		dmr_call_ptt(true);
+		run_ms(10);
+		if (i == 0) {
+			CHECK(V()->phase == DMR_CALL_PHASE_TX_VOICE && sim.last_timing == DMR_TIMING_ALIGNED);
+			CHECK(V()->tx_target.id == TG_TALK);
+		} else {
+			CHECK(sim.tx_begins == 0);
+		}
+	}
+}
+
 int main(void)
 {
 	test_lc_pack();
@@ -6811,6 +6850,7 @@ int main(void)
 	test_rmo_start_stalled();
 	test_rx_call();
 	test_reply_window_uptime();
+	test_duplex_other_group_ptt();
 	test_rx_filters();
 	test_pi_header_activity();
 	test_activity_event();

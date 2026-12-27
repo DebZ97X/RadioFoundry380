@@ -19,7 +19,7 @@ typedef enum {
 	ZONE_EDIT_FAILED,	// the flash write failed, or no codeplug can be stored
 	ZONE_EDIT_NO_ZONE,	// no zone with that index
 	ZONE_EDIT_NO_CHANNEL,	// no channel at that position, or the channel number isn't stored
-	ZONE_EDIT_FULL,		// the zone holds its most (codeplug_zone_capacity)
+	ZONE_EDIT_FULL,		// the zone holds its most (zone_edit_capacity)
 	ZONE_EDIT_ZONES_FULL,	// no room for another zone (CODEPLUG_ZONES_MAX)
 	ZONE_EDIT_IN_ZONE,	// the channel is in the zone already
 	ZONE_EDIT_EDGE,		// a move past the first or last position
@@ -39,12 +39,15 @@ zone_edit_result_t zone_list_move(zone_t *z, uint16_t pos, int dir);
 void zone_copy_name(char out[CODEPLUG_NAME_LEN + 1], const char *name);
 
 // --- The codeplug ---
+// Limit for new on-radio additions, accounting for the storage format and the board's zone editor limit.
+uint16_t zone_edit_capacity(void);
 // A new zone holding z's channels. *index (may be NULL): where it landed, which need not be last
 zone_edit_result_t zone_edit_create(const zone_t *z, uint16_t *index);
 // A new empty zone named name. *index (may be NULL): where it landed
 zone_edit_result_t zone_edit_new(const char *name, uint16_t *index);
 zone_edit_result_t zone_edit_insert(uint16_t zone, uint16_t pos, uint16_t channel);
 zone_edit_result_t zone_edit_remove(uint16_t zone, uint16_t pos);
+zone_edit_result_t zone_edit_delete_channel(uint16_t channel);
 zone_edit_result_t zone_edit_move(uint16_t zone, uint16_t pos, int dir);
 // Write ch at channel number (a free one, codeplug_free_channel) and insert it at pos in the zone. Checked before
 // anything is written, so a refusal leaves no channel behind

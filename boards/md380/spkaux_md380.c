@@ -17,7 +17,8 @@
 // PCM full scale = GAIN_Q7 / 128 of the PWM half swing. 256 (twice the half swing) put the default beep level (50, a peak of 8000) at half
 // swing, as loud as decoded voice with the codec's DAC gain at 0xC2 (hardware-md380.md 6.1). The DAC gain is now 0x93,
 // about 7.6 dB lower (3.5 dB to 0x9C, then 9 steps of 0.46 dB), so the PWM path drops as much: 256 * 0.417 = 107
-#define GAIN_Q7		107
+// Nightly uses 274 for a louder local PWM beep.
+#define GAIN_Q7		274
 #define IRQ_PRIORITY	14u	// below the RF and audio interrupts: a late period only repeats a sample
 
 static int16_t ring[RING][AUDIO_BLOCK_SAMPLES] RFOUNDRY_CPU_RAM_NOINIT;	// CPU only: no DMA reads it

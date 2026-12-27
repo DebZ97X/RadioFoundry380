@@ -100,6 +100,10 @@ static inline const char *ui_mode_name(uint8_t mode)
 // Copy to VFO: the channel on view into the VFO, which opens (CONFIG_VFO). Returns a radio_vfo_copy_t: VFO_COPY_OK
 // when the request went to the radio core, else why nothing changed
 uint8_t ui_svc_vfo_copy(const radio_view_t *v);
+#ifdef MD380_FIXED_QUICK
+enum { UI_AIR_RX_GROUP, UI_AIR_RX_CODE, UI_AIR_TX_CODE, UI_AIR_TX_GROUP };
+bool ui_svc_quick_air(uint8_t mode, uint8_t field, uint16_t *value, bool write);
+#endif
 bool ui_svc_hear_all(bool on);
 bool ui_svc_privacy(bool on);			// false also when there is no key: the UI says how to add one
 bool ui_svc_monitor(bool on);			// FM monitor latch
@@ -158,13 +162,15 @@ bool ui_svc_write_contact(uint16_t index, const contact_t *c);
 // the queue is full, or no codeplug storage in this build. ui_svc_zone_poll (every UI tick) starts the job when
 // another write held it back; ui_svc_zone_pending: changes not yet written
 bool ui_svc_zone_edit(const zone_op_t *op);
+bool ui_svc_delete_memory(uint16_t number);
 void ui_svc_zone_poll(void);
 bool ui_svc_zone_pending(void);
 // Write the talk target into the channel (UI_TALK_PERMANENT): false if it isn't a stored contact or can't be written
 bool ui_svc_save_talk_target(uint32_t id, bool private_call);
 
 // --- Scan (radio-features). Whether a scan runs is radio_view_t.scan ---
-bool ui_svc_scan(bool on);			// on: the zone (in the VFO: the band); off: stop where it is
+bool ui_svc_scan(bool on);			// on: start zone or VFO scan; off: use Scan Stop preference
+void ui_svc_scan_stay(void);			// explicitly stay on the scanned channel
 bool ui_svc_scan_skip(void);			// nuisance delete of the channel that stopped the scan
 // Dual watch (docs/ux/dual-watch.md): two channels, each a channel of any zone or the VFO. ref[sel] is the selected
 // one: PTT transmits on it (and the watch goes on after), keys and quick settings act on it. NULL refs stop the
@@ -236,6 +242,7 @@ void ui_svc_dtmf_block(bool blocked);
 // Keys locked with Settings > Key lock > Knob when locked Off: the radio holds its level and ignores the volume knob; false
 // follows the knob again. Weak no-op without the radio core
 void ui_svc_volume_hold(bool hold);
+void ui_svc_switch_menu(bool active);		// whether an open screen owns the channel switch
 
 // --- Messages and signaling (dmr-data) ---
 #define UI_MSG_TEXT_MAX	143
@@ -524,6 +531,7 @@ typedef enum {
 	// The fixed position's altitude in meters, POSITION_ALT_NONE = not set (Settings > Location > Fixed position;
 	// position_cfg_t.fix_alt_m). Satellite passes need it
 	UI_SET_POS_FIXED_ALT,
+	UI_SET_SCAN_STOP,	// RADIO_SCAN_STOP_*
 	UI_SET_COUNT
 } ui_setting_t;
 
