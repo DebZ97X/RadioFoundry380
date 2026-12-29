@@ -477,8 +477,9 @@ Manual zone selection starts on the first programmed channel until the knob move
 **Knob Position** selects the physical slot on a manual zone scan stop. **Last Hit** selects the last
 channel or VFO frequency that held the current scan. With no hit, a memory scan uses the physical knob position
 when the radio has an absolute selector and the position is known. Otherwise it stays at the current scan position.
-The assignable **Scan** Quick tile toggles zone or VFO scanning. With the tile focused, **Context** opens a picker
-for the shared Scan Stop preference. It offers **Knob Position** only in memory mode on boards with a position switch.
+Quick tile **9** toggles zone or VFO scanning. With the tile focused, **Context** opens the shared Scan Stop picker.
+Radios with a position switch offer **Knob Position** in memory and VFO. Selecting it in VFO saves the preference
+and shows “VFO stops at Scan Position”.
 The explicit **Stay here** scan action keeps the scanned channel with any setting. A host's zone and channel request ([tcp-services.md](tcp-services.md) 8) holds too: the
 radio stays on the host's choice, in that zone, until the knob moves. Its position is `input.switch_pos` in the debug
 link view
